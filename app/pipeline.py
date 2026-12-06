@@ -23,15 +23,19 @@ from pipecat.workers.runner import WorkerRunner
 from app.history import HistoryTrimmer
 from app.llm_failover import FailoverLLMService, build_chain
 from app.prompts import GREETING, NOT_HEARD, build_system_prompt
+from app.safety import SafetyGuard
 from app.serializer import MIC_RATE, SPEAKER_RATE, BrowserSerializer
+from app.session import CallSession
 from app.timing import TimingObserver
 from app.tools.booking import BOOKING_TOOLS
 from app.tools.faq import lookup_async, search_faq
+from app.tools.troubleshoot import TROUBLESHOOTING_TOOLS
 from app.ui import UIProcessor, status
 from app.voice import MODELS_DIR, VOICE
 
 
 async def run_pipeline(websocket: WebSocket, groq_api_key: str) -> None:
+    session = CallSession()  # this caller's own state
     transport = FastAPIWebsocketTransport(
         websocket=websocket,
         params=FastAPIWebsocketParams(
@@ -62,7 +66,7 @@ async def run_pipeline(websocket: WebSocket, groq_api_key: str) -> None:
     # The aggregators write both sides of the conversation into `context`.
     # The user one also handles barge-in: when VAD hears speech, it interrupts the bot.
     # Listing a tool here both tells the LLM about it and lets Pipecat run it.
-    context = LLMContext(tools=[search_faq, *BOOKING_TOOLS])
+    context = LLMContext(tools=[search_faq, *BOOKING_TOOLS, *TROUBLESHOOTING_TOOLS])
     aggregators = LLMContextAggregatorPair(
         context,
         user_params=LLMUserAggregatorParams(
@@ -84,6 +88,7 @@ async def run_pipeline(websocket: WebSocket, groq_api_key: str) -> None:
             vad,
             stt,
             aggregators.user(),
+            SafetyGuard(session),
             HistoryTrimmer(),
             llm,
             tts,
@@ -97,6 +102,7 @@ async def run_pipeline(websocket: WebSocket, groq_api_key: str) -> None:
         pipeline,
         params=PipelineParams(audio_in_sample_rate=MIC_RATE, audio_out_sample_rate=SPEAKER_RATE),
         observers=[TimingObserver()],
+        app_resources=session,  # tools receive this as params.app_resources
         enable_rtvi=False,  # Pipecat's own client protocol; our page doesn't use it
     )
 

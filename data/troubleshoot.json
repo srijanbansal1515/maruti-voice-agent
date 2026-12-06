@@ -1,0 +1,349 @@
+{
+ "note": "SAMPLE CONTENT for a demo. Not official Maruti Suzuki guidance.",
+ "common_keywords": {
+  "@yes": ["yes", "yeah", "yep", "yup", "yah", "haan", "correct", "sure", "it does", "it is", "it did", "i do", "i have"],
+  "@no": ["no", "nope", "nah", "nahi", "not", "don't", "doesn't", "isn't", "didn't", "haven't", "hasn't", "aren't", "weren't", "wasn't", "can't", "cannot", "won't", "never", "none"]
+ },
+ "trees": [
+  {
+   "id": "no_start",
+   "title": "car won't start or engine cranks slowly",
+   "examples": ["My car won't start", "The engine is not starting", "The engine cranks slowly", "I turn the key and nothing happens", "The car makes a clicking sound and does not start", "Push start button is not working"],
+   "start": "lights",
+   "if_unclear": "stuck",
+   "nodes": {
+    "lights": {
+     "say": "When you try to start the car, do the dashboard lights come on brightly?",
+     "options": [
+      {"label": "yes", "keywords": ["@yes", "bright", "brightly"], "next": "crank"},
+      {"label": "no", "keywords": ["@no", "dim", "faint", "weak", "flickering"], "next": "fob"}
+     ]
+    },
+    "fob": {
+     "say": "If you have a start button, hold the key fob right against it and try again, as the fob battery may be weak. Does the car start now?",
+     "options": [
+      {"label": "yes", "keywords": ["@yes", "started", "starts"], "next": "fob_ok"},
+      {"label": "no", "keywords": ["@no", "normal key", "no start button"], "next": "battery"}
+     ]
+    },
+    "crank": {
+     "say": "When you try to start, does the engine turn slowly or click, turn normally, or do nothing at all?",
+     "options": [
+      {"label": "slow or clicking", "keywords": ["slow", "slowly", "click", "clicks", "clicking"], "next": "loads"},
+      {"label": "turns normally", "keywords": ["normal", "normally", "turns fine"], "next": "fuel"},
+      {"label": "nothing", "keywords": ["nothing", "silent", "no sound", "not turning"], "next": "gear"}
+     ]
+    },
+    "loads": {
+     "say": "Please switch off the lights, AC and music, wait one minute, and try again. Does it start now?",
+     "options": [
+      {"label": "yes", "keywords": ["@yes", "started", "starts"], "next": "weak"},
+      {"label": "no", "keywords": ["@no"], "next": "battery"}
+     ]
+    },
+    "gear": {
+     "say": "Keep the handbrake on, put the gear in Park or Neutral, and press the brake and clutch fully while starting. Does it start now?",
+     "options": [
+      {"label": "yes", "keywords": ["@yes", "started", "starts"], "next": "gear_ok"},
+      {"label": "no", "keywords": ["@no"], "next": "stuck"}
+     ]
+    },
+    "fuel": {
+     "say": "Does the gauge show that you have enough fuel?",
+     "options": [
+      {"label": "yes", "keywords": ["@yes", "enough", "full", "half"], "next": "stuck"},
+      {"label": "no", "keywords": ["@no", "empty", "low", "reserve"], "next": "empty"}
+     ]
+    },
+    "fob_ok": {"end": "resolved", "say": "Good, the key fob battery is probably weak. Please have it replaced soon."},
+    "gear_ok": {"end": "resolved", "say": "Good, the car was only waiting for the gear and pedals to be in the right position."},
+    "weak": {"end": "book_service", "service_type": "general check-up", "say": "The battery may be weak, so it should be tested soon."},
+    "battery": {"end": "roadside_assistance", "say": "The car battery may be flat. Please do not try to jump start it yourself."},
+    "stuck": {"end": "roadside_assistance", "say": "This needs a technician, so please do not keep trying to start it."},
+    "empty": {"end": "roadside_assistance", "say": "The car may be out of fuel, and roadside assistance can help."}
+   }
+  },
+  {
+   "id": "ac",
+   "title": "weak or no AC cooling",
+   "examples": ["The AC is not cooling", "My air conditioner is blowing warm air", "Weak AC cooling", "The car is hot inside even with the AC on", "No air is coming from the AC vents"],
+   "start": "flow",
+   "if_unclear": "gas",
+   "nodes": {
+    "flow": {
+     "say": "With the fan on full, is strong air coming out of the vents?",
+     "options": [
+      {"label": "yes", "keywords": ["@yes", "strong"], "next": "settings"},
+      {"label": "no", "keywords": ["@no", "weak", "low", "little"], "next": "fan"}
+     ]
+    },
+    "settings": {
+     "say": "While parked, switch on the AC button, choose the coldest setting and turn on air recirculation. After a few minutes, is the air cold?",
+     "options": [
+      {"label": "yes", "keywords": ["@yes", "cold", "cooling"], "next": "fine"},
+      {"label": "no", "keywords": ["@no", "warm", "hot"], "next": "when"}
+     ]
+    },
+    "when": {
+     "say": "Is the cooling weak only when the car is standing still, or all the time?",
+     "options": [
+      {"label": "standing still", "keywords": ["still", "standing", "traffic", "idle", "signal", "stopped"], "next": "idle"},
+      {"label": "all the time", "keywords": ["all the time", "always", "every time", "all time", "constantly"], "next": "gas"}
+     ]
+    },
+    "fine": {"end": "resolved", "say": "Good, the AC is working. Recirculation helps it cool faster."},
+    "fan": {"end": "book_service", "service_type": "AC service", "say": "The blower or cabin filter should be checked by a technician."},
+    "idle": {"end": "book_service", "service_type": "AC service", "say": "The AC cooling fan should be checked by a technician."},
+    "gas": {"end": "book_service", "service_type": "AC service", "say": "The AC gas and compressor should be checked by a technician."}
+   }
+  },
+  {
+   "id": "brakes",
+   "title": "brake noise or soft brake",
+   "examples": ["My brakes are making noise", "Squealing sound when I brake", "Grinding noise while braking", "The brake pedal feels soft", "The brakes feel spongy"],
+   "start": "pedal",
+   "if_unclear": "unsafe",
+   "nodes": {
+    "pedal": {
+     "say": "Does the brake pedal feel soft, or go down further than usual?",
+     "options": [
+      {"label": "yes", "keywords": ["@yes", "soft", "spongy", "sinks", "further"], "next": "unsafe"},
+      {"label": "no", "keywords": ["@no", "firm", "normal", "hard"], "next": "light"}
+     ]
+    },
+    "light": {
+     "say": "With the handbrake fully released while parked, is a red brake warning light on?",
+     "options": [
+      {"label": "yes", "keywords": ["@yes"], "next": "unsafe"},
+      {"label": "no", "keywords": ["@no"], "next": "noise"}
+     ]
+    },
+    "noise": {
+     "say": "Is the sound a harsh grinding, or a high squeal?",
+     "options": [
+      {"label": "grinding", "keywords": ["grinding", "grind", "scraping", "harsh", "metal"], "next": "unsafe"},
+      {"label": "squeal", "keywords": ["squeal", "squealing", "squeak", "squeaking", "high"], "next": "wet"}
+     ]
+    },
+    "wet": {
+     "say": "Does it happen only for the first few stops after rain or a car wash?",
+     "options": [
+      {"label": "yes", "keywords": ["@yes", "only", "rain", "wash"], "next": "damp"},
+      {"label": "no", "keywords": ["@no", "always", "every time", "all the time"], "next": "worn"}
+     ]
+    },
+    "damp": {"end": "resolved", "say": "That is usually just moisture on the brakes. If it continues when dry, please have them checked."},
+    "worn": {"end": "book_service", "service_type": "brake service", "say": "The brake pads may be worn, so please have them checked soon."},
+    "unsafe": {"end": "roadside_assistance", "say": "This may not be safe, so please do not drive the car."}
+   }
+  },
+  {
+   "id": "warning_light",
+   "title": "dashboard warning light",
+   "examples": ["A warning light is on in my dashboard", "The check engine light came on", "The battery light is on", "Oil pressure warning light", "The ABS light is showing", "The airbag light is on", "There is a symbol on the dashboard"],
+   "start": "which",
+   "if_unclear": "unknown",
+   "nodes": {
+    "which": {
+     "say": "Which light do you see: check engine, battery, oil, ABS, airbag or temperature?",
+     "options": [
+      {"label": "check engine", "keywords": ["check engine", "engine"], "next": "engine"},
+      {"label": "battery", "keywords": ["battery"], "next": "battery"},
+      {"label": "oil pressure", "keywords": ["oil"], "next": "oil"},
+      {"label": "ABS", "keywords": ["abs", "a b s", "anti lock"], "next": "abs"},
+      {"label": "airbag", "keywords": ["airbag", "air bag"], "next": "airbag"},
+      {"label": "temperature", "keywords": ["temperature", "overheating", "coolant"], "next": "hot"}
+     ]
+    },
+    "engine": {
+     "say": "Is the check engine light flashing, or steady?",
+     "options": [
+      {"label": "flashing", "keywords": ["flashing", "blinking", "flash", "blink"], "next": "engine_flash"},
+      {"label": "steady", "keywords": ["steady", "constant", "still", "solid"], "next": "engine_ok"}
+     ]
+    },
+    "battery": {
+     "say": "Does the battery light stay on while the engine is running?",
+     "options": [
+      {"label": "yes", "keywords": ["@yes", "stays on"], "next": "battery_bad"},
+      {"label": "no", "keywords": ["@no", "goes off", "turns off"], "next": "normal"}
+     ]
+    },
+    "abs": {
+     "say": "Is the red brake light on as well?",
+     "options": [
+      {"label": "yes", "keywords": ["@yes", "both"], "next": "abs_bad"},
+      {"label": "no", "keywords": ["@no", "only abs"], "next": "abs_ok"}
+     ]
+    },
+    "engine_flash": {"end": "roadside_assistance", "say": "A flashing engine light can mean engine damage, so please stop safely and do not drive."},
+    "engine_ok": {"end": "book_service", "service_type": "general check-up", "say": "Please drive gently and have the engine checked soon."},
+    "battery_bad": {"end": "roadside_assistance", "say": "The battery may not be charging, so the car could stop without warning. Please do not drive."},
+    "normal": {"end": "resolved", "say": "That is normal, as the light comes on before the engine starts."},
+    "oil": {"end": "roadside_assistance", "say": "Please stop safely, switch off the engine and do not drive, as low oil pressure can damage it."},
+    "abs_bad": {"end": "roadside_assistance", "say": "The brakes may not be safe, so please do not drive the car."},
+    "abs_ok": {"end": "book_service", "service_type": "brake service", "say": "Normal braking should work, but anti-lock braking may not. Drive carefully and have it checked soon."},
+    "airbag": {"end": "book_service", "service_type": "general check-up", "say": "The airbags may not work in a crash, so please have them checked as soon as possible."},
+    "hot": {"end": "roadside_assistance", "say": "Please stop safely and switch off the engine. Do not open the bonnet or radiator cap while it is hot."},
+    "unknown": {"end": "roadside_assistance", "say": "As we cannot identify the light, it is safest not to drive until it is checked."}
+   }
+  },
+  {
+   "id": "steering",
+   "title": "car pulling to one side or steering vibration",
+   "examples": ["My car pulls to one side", "The car drifts to the left", "The steering wheel vibrates", "Steering shakes at high speed", "The car does not go straight"],
+   "start": "kind",
+   "if_unclear": "align",
+   "nodes": {
+    "kind": {
+     "say": "Does the car pull to one side, or does the steering vibrate?",
+     "options": [
+      {"label": "pulls", "keywords": ["pull", "pulls", "pulling", "drift", "drifts", "one side", "left"], "next": "tyre"},
+      {"label": "vibrates", "keywords": ["vibrate", "vibrates", "vibrating", "vibration", "shake", "shakes", "shaking"], "next": "when"}
+     ]
+    },
+    "tyre": {
+     "say": "With the car parked safely, does any tyre look flat or low?",
+     "options": [
+      {"label": "yes", "keywords": ["@yes", "flat", "low"], "next": "flat"},
+      {"label": "no", "keywords": ["@no", "fine", "normal"], "next": "pull_brake"}
+     ]
+    },
+    "pull_brake": {
+     "say": "Does it pull only when you brake?",
+     "options": [
+      {"label": "yes", "keywords": ["@yes", "only"], "next": "brake"},
+      {"label": "no", "keywords": ["@no", "always", "all the time"], "next": "align"}
+     ]
+    },
+    "when": {
+     "say": "Does it vibrate when braking, or at higher speeds?",
+     "options": [
+      {"label": "braking", "keywords": ["brake", "brakes", "braking"], "next": "brake"},
+      {"label": "higher speeds", "keywords": ["speed", "speeds", "fast", "highway"], "next": "tyre_speed"}
+     ]
+    },
+    "tyre_speed": {
+     "say": "With the car parked safely, does any tyre look flat, low or damaged?",
+     "options": [
+      {"label": "yes", "keywords": ["@yes", "flat", "low", "damaged", "bulge"], "next": "flat"},
+      {"label": "no", "keywords": ["@no", "fine", "normal"], "next": "align"}
+     ]
+    },
+    "flat": {"end": "roadside_assistance", "say": "Please do not drive on that tyre."},
+    "brake": {"end": "book_service", "service_type": "brake service", "say": "The brakes may be wearing unevenly, so please drive slowly until they are checked."},
+    "align": {"end": "book_service", "service_type": "tyre and alignment", "say": "The wheels may need balancing or alignment, so please avoid high speeds until then."}
+   }
+  },
+  {
+   "id": "mileage",
+   "title": "poor mileage",
+   "examples": ["My car is giving poor mileage", "Fuel efficiency has dropped", "The car is using too much petrol", "Average has gone down"],
+   "start": "tyres",
+   "if_unclear": "check",
+   "nodes": {
+    "tyres": {
+     "say": "Have you checked the tyre pressure in the last month?",
+     "options": [
+      {"label": "yes", "keywords": ["@yes"], "next": "trips"},
+      {"label": "no", "keywords": ["@no"], "next": "pressure"}
+     ]
+    },
+    "trips": {
+     "say": "Do you mostly drive short trips or in heavy traffic?",
+     "options": [
+      {"label": "yes", "keywords": ["@yes", "short", "traffic", "city"], "next": "traffic"},
+      {"label": "no", "keywords": ["@no", "highway", "long"], "next": "service"}
+     ]
+    },
+    "service": {
+     "say": "Has the car been serviced in the last year?",
+     "options": [
+      {"label": "yes", "keywords": ["@yes"], "next": "check"},
+      {"label": "no", "keywords": ["@no"], "next": "due"}
+     ]
+    },
+    "pressure": {"end": "resolved", "say": "Low tyre pressure is a common cause. Please set it to the value on the driver's door sticker and watch the mileage."},
+    "traffic": {"end": "resolved", "say": "Short trips and traffic use more fuel, so this can be normal. Gentle acceleration will help."},
+    "check": {"end": "book_service", "service_type": "general check-up", "say": "A technician should check what is using the extra fuel."},
+    "due": {"end": "book_service", "service_type": "periodic service", "say": "The car is due for a service, which often improves mileage."}
+   }
+  },
+  {
+   "id": "battery_drain",
+   "title": "battery draining",
+   "examples": ["My battery keeps draining", "The battery dies overnight", "Car battery goes flat again and again", "I have to charge the battery often"],
+   "start": "left",
+   "if_unclear": "test",
+   "nodes": {
+    "left": {
+     "say": "Were any lights, chargers or accessories left on?",
+     "options": [
+      {"label": "yes", "keywords": ["@yes"], "next": "start"},
+      {"label": "no", "keywords": ["@no"], "next": "parked"}
+     ]
+    },
+    "start": {
+     "say": "Please switch them off. Does the car start now?",
+     "options": [
+      {"label": "yes", "keywords": ["@yes", "starts", "started"], "next": "left_ok"},
+      {"label": "no", "keywords": ["@no"], "next": "flat"}
+     ]
+    },
+    "parked": {
+     "say": "Has the car been parked unused for more than two weeks?",
+     "options": [
+      {"label": "yes", "keywords": ["@yes"], "next": "start_parked"},
+      {"label": "no", "keywords": ["@no"], "next": "test"}
+     ]
+    },
+    "start_parked": {
+     "say": "Batteries slowly drain when parked. Does the car start now?",
+     "options": [
+      {"label": "yes", "keywords": ["@yes", "starts", "started"], "next": "parked_ok"},
+      {"label": "no", "keywords": ["@no"], "next": "flat"}
+     ]
+    },
+    "left_ok": {"end": "resolved", "say": "Good. Something left on was probably draining it, so please check before locking the car."},
+    "parked_ok": {"end": "resolved", "say": "Good. A longer drive every week will keep the battery charged."},
+    "flat": {"end": "roadside_assistance", "say": "The battery seems flat. Please do not try to jump start it yourself."},
+    "test": {"end": "book_service", "service_type": "general check-up", "say": "The battery and charging system should be tested."}
+   }
+  },
+  {
+   "id": "noise",
+   "title": "strange engine noise",
+   "examples": ["There is a strange noise from the engine", "The engine is making a knocking sound", "Rattling noise from the bonnet", "Squealing sound from the engine", "Weird sound when driving"],
+   "start": "red",
+   "if_unclear": "check",
+   "nodes": {
+    "red": {
+     "say": "Is any red warning light on, or has the car lost power?",
+     "options": [
+      {"label": "yes", "keywords": ["@yes", "red", "lost power"], "next": "stop"},
+      {"label": "no", "keywords": ["@no"], "next": "type"}
+     ]
+    },
+    "type": {
+     "say": "Is it a knocking, a squealing, or a rattling sound?",
+     "options": [
+      {"label": "knocking", "keywords": ["knock", "knocking", "banging", "thud"], "next": "stop"},
+      {"label": "squealing", "keywords": ["squeal", "squealing", "whistle", "whistling", "screeching"], "next": "belt"},
+      {"label": "rattling", "keywords": ["rattle", "rattling", "loose"], "next": "loose"}
+     ]
+    },
+    "loose": {
+     "say": "While parked, check for loose items in the boot, glovebox and door pockets. Is the noise gone after that?",
+     "options": [
+      {"label": "yes", "keywords": ["@yes", "gone"], "next": "loose_ok"},
+      {"label": "no", "keywords": ["@no", "still there"], "next": "check"}
+     ]
+    },
+    "stop": {"end": "roadside_assistance", "say": "This could damage the engine, so please stop safely, switch it off and do not drive."},
+    "loose_ok": {"end": "resolved", "say": "Good, it was only something loose in the car."},
+    "belt": {"end": "book_service", "service_type": "general check-up", "say": "A belt may be worn, so please have it checked soon."},
+    "check": {"end": "book_service", "service_type": "general check-up", "say": "A technician should find where the rattle is coming from."}
+   }
+  }
+ ]
+}

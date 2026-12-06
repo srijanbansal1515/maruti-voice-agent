@@ -9,16 +9,14 @@ import asyncio
 import os
 import re
 from functools import lru_cache
-from pathlib import Path
 
 import numpy as np
-from fastembed import TextEmbedding
 from loguru import logger
 from pipecat.services.llm_service import FunctionCallParams
 
-ROOT = Path(__file__).resolve().parent.parent.parent
+from app.embeddings import ROOT, embed
+
 FAQ_FILE = ROOT / "data" / "faq.md"
-MODEL = "BAAI/bge-small-en-v1.5"
 # Measured: questions our FAQ covers score about 0.69 and up, most others below 0.64.
 DEFAULT_THRESHOLD = 0.65
 TOP_K = 3
@@ -33,17 +31,11 @@ def parse_faq(text: str) -> list[dict]:
 class FaqIndex:
     def __init__(self, entries: list[dict]):
         self.entries = entries
-        self._model = TextEmbedding(MODEL, cache_dir=str(ROOT / "models" / "fastembed"))
-        self._vectors = self._embed([f"{e['question']} {e['answer']}" for e in entries])
-
-    def _embed(self, texts: list[str]) -> np.ndarray:
-        vectors = np.array(list(self._model.embed(texts)))
-        # Scale every vector to length 1; then a dot product IS the cosine similarity.
-        return vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
+        self._vectors = embed([f"{e['question']} {e['answer']}" for e in entries])
 
     def search(self, query: str) -> list[dict]:
         """The closest entries, best first. A score of 1.0 means identical meaning."""
-        scores = self._vectors @ self._embed([query])[0]
+        scores = self._vectors @ embed([query])[0]
         best = np.argsort(scores)[::-1][:TOP_K]
         return [{**self.entries[i], "score": round(float(scores[i]), 3)} for i in best]
 

@@ -13,6 +13,7 @@ from loguru import logger
 from app.db import init_db
 from app.pipeline import run_pipeline
 from app.tools.faq import get_index
+from app.tools.troubleshoot import load_trees
 from app.voice import ensure_voice
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -29,6 +30,7 @@ async def lifespan(_app: FastAPI):
     # has to wait for downloads or for the FAQ to be embedded.
     ensure_voice()
     get_index()
+    load_trees()
     init_db()
     yield
 
