@@ -1,5 +1,7 @@
 """Logs speech start/stop, the transcript, tool calls and how long each stage took."""
 
+from collections.abc import Awaitable, Callable
+
 from loguru import logger
 from pipecat.frames.frames import (
     BotStartedSpeakingFrame,
@@ -21,9 +23,10 @@ from pipecat.processors.frame_processor import FrameDirection
 class TimingObserver(BaseObserver):
     """Watches frames from outside the pipeline, so logging can't slow down or break it."""
 
-    def __init__(self):
+    def __init__(self, on_latency: Callable[[int], Awaitable[None]] | None = None):
         # Every processor re-pushes a frame; we only want its first appearance.
         super().__init__(observe_every_push=False)
+        self._on_latency = on_latency  # told how long each turn took, in ms
         self._clear_reply()
         self._vad_stop = self._speech_end = None
 
@@ -64,6 +67,8 @@ class TimingObserver(BaseObserver):
         elif isinstance(frame, BotStartedSpeakingFrame) and self._speech_end is not None:
             took = self._since(self._speech_end, now)
             logger.info(f"[TOTAL] {took} from end of user speech to first audio out")
+            if self._on_latency:
+                await self._on_latency(round((now - self._speech_end) * 1000))
             self._speech_end = None  # log once per turn
 
     @staticmethod

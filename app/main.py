@@ -8,9 +8,11 @@ from pathlib import Path
 from dotenv import load_dotenv
 from fastapi import FastAPI, WebSocket
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from loguru import logger
 
-from app.db import init_db
+from app.db import init_db, recent_bookings
+from app.events import mask_phone
 from app.pipeline import run_pipeline
 from app.tools.faq import get_index
 from app.tools.troubleshoot import load_trees
@@ -36,6 +38,8 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="Maruti Suzuki Voice Agent", lifespan=lifespan)
+# The page's CSS and JavaScript files.
+app.mount("/static", StaticFiles(directory=ROOT / "web"), name="static")
 
 
 @app.get("/")
@@ -47,6 +51,12 @@ def index():
 def health():
     """Simple check that the server is up."""
     return {"status": "ok"}
+
+
+@app.get("/api/bookings")
+def bookings():
+    """Recent bookings for the page. Phone numbers never leave the server unmasked."""
+    return [{**b, "phone": mask_phone(b["phone"])} for b in recent_bookings()]
 
 
 @app.websocket("/ws")

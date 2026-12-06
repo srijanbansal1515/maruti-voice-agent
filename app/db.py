@@ -88,3 +88,16 @@ def save_booking(table: str, details: dict) -> tuple[str, str | None]:
                     return "already_booked", holder["booking_id"]
                 return "slot_taken", None
     raise RuntimeError("could not generate a unique booking ID")
+
+
+def recent_bookings(limit: int = 10) -> list[dict]:
+    """The newest bookings of both kinds. Registration numbers are deliberately left out."""
+    common = "booking_id, created_at, name, phone, city, dealer, date, slot, status"
+    with closing(_connect()) as db:
+        rows = db.execute(
+            f"SELECT 'test_drive' AS kind, {common}, model AS item, id FROM test_drives"
+            f" UNION ALL SELECT 'service', {common}, service_type, id FROM service_bookings"
+            " ORDER BY created_at DESC, id DESC LIMIT ?",
+            (limit,),
+        )
+        return [{k: row[k] for k in row.keys() if k != "id"} for row in rows]

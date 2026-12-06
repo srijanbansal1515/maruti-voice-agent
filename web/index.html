@@ -3,138 +3,68 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Maruti Suzuki Voice Agent</title>
-<style>
-  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; color: #1c2430; }
-  button { font-size: 18px; padding: 12px 24px; border: 0; border-radius: 8px; background: #1f3a8a; color: #fff; cursor: pointer; }
-  button.on { background: #b42318; }
-  button:disabled { opacity: .5; }
-  #transcript { border: 1px solid #ccd2dc; border-radius: 8px; padding: 8px 16px; height: 360px; overflow-y: auto; }
-  .bot { color: #1f3a8a; }
-  .error { color: #b42318; }
-</style>
+<title>Maruti Suzuki Virtual Assistant (demo)</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-<h1>Maruti Suzuki Voice Agent</h1>
-<button id="mic">Start talking</button>
-<p>Status: <strong id="status" role="status">stopped</strong></p>
-<div id="transcript" aria-live="polite"></div>
+<header>
+  <h1>Maruti Suzuki Virtual Assistant (demo)</h1>
+  <p>Sample data, not affiliated with Maruti Suzuki</p>
+</header>
 
-<script>
-const MIC_RATE = 16000, SPEAKER_RATE = 24000;   // must match app/serializer.py
-const $ = (id) => document.getElementById(id);
-let session = null;   // everything belonging to the current call
+<div id="notice" role="alert" hidden>
+  <span id="notice-text"></span>
+  <button id="reconnect" hidden>Reconnect</button>
+</div>
 
-// Runs on the browser's audio thread. Collects 20 ms of mic samples,
-// converts them to 16-bit integers and hands them to the page.
-const WORKLET = `
-registerProcessor("mic", class extends AudioWorkletProcessor {
-  constructor() { super(); this.buf = new Int16Array(320); this.n = 0; }
-  process([input]) {
-    for (const s of input[0] || []) {
-      this.buf[this.n++] = Math.max(-1, Math.min(1, s)) * 32767;
-      if (this.n === this.buf.length) { this.port.postMessage(this.buf.slice().buffer); this.n = 0; }
-    }
-    return true;
-  }
-});`;
+<main>
+  <section id="controls" aria-label="Call controls">
+    <div id="mic-wrap">
+      <div id="ring" aria-hidden="true"></div>
+      <button id="mic" aria-label="Start talking">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <g id="icon-mic"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4"/></g>
+          <rect id="icon-stop" x="7" y="7" width="10" height="10" rx="1.5"/>
+        </svg>
+      </button>
+    </div>
+    <p id="hint">Tap to start</p>
+    <p id="status" role="status" data-state="stopped">Not connected</p>
 
-function setStatus(text) { $("status").textContent = text; }
+    <dl id="badges">
+      <div><dt>Response time</dt><dd id="latency">–</dd></div>
+      <div><dt>Answered by</dt><dd id="provider">–</dd></div>
+    </dl>
 
-function addLine(cls, text) {
-  const p = document.createElement("p");
-  p.className = cls;
-  p.textContent = text;   // textContent, not innerHTML: speech is never run as HTML
-  $("transcript").append(p);
-  $("transcript").scrollTop = $("transcript").scrollHeight;
-}
+    <h2>Try saying</h2>
+    <ul id="chips">
+      <li>“I want to test drive a Swift in Pune”</li>
+      <li>“Book a service for my car”</li>
+      <li>“My AC is not cooling”</li>
+      <li>“What does the warranty cover?”</li>
+    </ul>
+  </section>
 
-// Queue each audio chunk to begin exactly when the previous one ends.
-function play(s, data) {
-  const pcm = new Int16Array(data);
-  const buffer = s.speaker.createBuffer(1, pcm.length, SPEAKER_RATE);
-  buffer.getChannelData(0).set(Float32Array.from(pcm, (v) => v / 32768));
-  const src = s.speaker.createBufferSource();
-  src.buffer = buffer;
-  src.connect(s.speaker.destination);
-  s.nextTime = Math.max(s.nextTime, s.speaker.currentTime + 0.08);  // small cushion for jitter
-  src.start(s.nextTime);
-  s.nextTime += buffer.duration;
-  s.playing.add(src);
-  src.onended = () => s.playing.delete(src);
-}
+  <section id="chat" aria-label="Conversation">
+    <h2>Conversation</h2>
+    <div id="transcript" role="log" tabindex="0" aria-label="Transcript">
+      <p class="empty">Your conversation will appear here.</p>
+    </div>
+  </section>
 
-// Barge-in: silence everything already queued.
-function stopPlayback(s) {
-  s.playing.forEach((src) => src.stop());
-  s.playing.clear();
-  s.nextTime = 0;
-}
+  <aside>
+    <section class="panel">
+      <h2>Agent activity</h2>
+      <ol id="activity" tabindex="0" aria-label="Agent activity"><li class="empty">Tool calls will appear here.</li></ol>
+    </section>
+    <section class="panel">
+      <h2>Bookings</h2>
+      <ul id="bookings" tabindex="0" aria-label="Bookings"><li class="empty">No bookings yet.</li></ul>
+    </section>
+  </aside>
+</main>
 
-function onMessage(s, event) {
-  if (event.data instanceof ArrayBuffer) return play(s, event.data);
-  const msg = JSON.parse(event.data);
-  if (msg.type === "interrupt") stopPlayback(s);
-  else if (msg.type === "status") setStatus(msg.value);
-  else if (msg.type === "transcript") addLine(msg.role, (msg.role === "user" ? "You: " : "Bot: ") + msg.text);
-  else if (msg.type === "error") addLine("error", msg.text);
-}
-
-async function start() {
-  const s = session = { playing: new Set(), nextTime: 0 };
-  setStatus("connecting");
-  try {
-    s.speaker = new AudioContext({ sampleRate: SPEAKER_RATE });
-    s.mic = new AudioContext({ sampleRate: MIC_RATE });
-    // Echo cancellation stops the bot's own voice from triggering barge-in.
-    s.stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-    });
-    const url = URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" }));
-    await s.mic.audioWorklet.addModule(url);
-    URL.revokeObjectURL(url);
-
-    s.ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
-    s.ws.binaryType = "arraybuffer";
-    s.ws.onmessage = (e) => { if (session === s) onMessage(s, e); };
-    s.ws.onclose = () => { if (session === s) { addLine("error", "Connection closed."); stop(); } };
-    s.ws.onopen = () => {
-      if (session !== s) return;
-      const node = new AudioWorkletNode(s.mic, "mic");
-      node.port.onmessage = (e) => { if (s.ws.readyState === WebSocket.OPEN) s.ws.send(e.data); };
-      s.mic.createMediaStreamSource(s.stream).connect(node).connect(s.mic.destination); // node outputs silence
-      setStatus("listening");
-      $("mic").disabled = false;
-    };
-  } catch (err) {
-    addLine("error", "Could not start the microphone: " + err.message);
-    stop();
-  }
-}
-
-function stop() {
-  const s = session;
-  session = null;
-  if (s) {
-    stopPlayback(s);
-    s.ws?.close();
-    s.stream?.getTracks().forEach((t) => t.stop());   // turns off the mic light
-    s.mic?.close();
-    s.speaker?.close();
-  }
-  setStatus("stopped");
-  $("mic").textContent = "Start talking";
-  $("mic").className = "";
-  $("mic").disabled = false;
-}
-
-$("mic").onclick = () => {
-  if (session) return stop();
-  $("mic").textContent = "Stop";
-  $("mic").className = "on";
-  $("mic").disabled = true;   // until connected
-  start();
-};
-</script>
+<script type="module" src="/static/app.js"></script>
 </body>
 </html>

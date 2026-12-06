@@ -183,6 +183,7 @@ class FailoverLLMService(OpenAILLMService):
         chain: list[Provider],
         search: Callable[[str], Awaitable[dict]],  # the FAQ search, for small_model providers
         breaker: CircuitBreaker = BREAKER,
+        on_provider: Callable[[str, str], Awaitable[None]] | None = None,  # told who answers
         **kwargs,
     ):
         # The parent insists on a key for its own client, which we never use.
@@ -190,6 +191,7 @@ class FailoverLLMService(OpenAILLMService):
         self._chain = chain
         self._search = search
         self._breaker = breaker
+        self._on_provider = on_provider
         self._clients = {p.name: make_client(p) for p in chain}
 
     async def cleanup(self):
@@ -228,6 +230,8 @@ class FailoverLLMService(OpenAILLMService):
                     if not answering:
                         answering = True
                         logger.info(f"[LLM] answered by {provider.name} ({provider.model})")
+                        if self._on_provider:
+                            await self._on_provider(provider.name, provider.model)
                         if spoken:  # the previous provider died mid-sentence
                             yield text_chunk(SAY_AGAIN)
                     if chunk.choices and chunk.choices[0].delta.content:

@@ -4,7 +4,7 @@ from fastapi import WebSocket
 from loguru import logger
 from pipecat.audio.vad.silero import SileroVADAnalyzer
 from pipecat.audio.vad.vad_analyzer import VADParams
-from pipecat.frames.frames import OutputTransportMessageUrgentFrame, TTSSpeakFrame
+from pipecat.frames.frames import TTSSpeakFrame
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
 from pipecat.processors.aggregators.llm_context import LLMContext
@@ -20,6 +20,7 @@ from pipecat.turns.user_stop import SpeechTimeoutUserTurnStopStrategy
 from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
 
+from app.events import ToolEvents, event
 from app.history import HistoryTrimmer
 from app.llm_failover import FailoverLLMService, build_chain
 from app.prompts import GREETING, NOT_HEARD, build_system_prompt
@@ -30,11 +31,15 @@ from app.timing import TimingObserver
 from app.tools.booking import BOOKING_TOOLS
 from app.tools.faq import lookup_async, search_faq
 from app.tools.troubleshoot import TROUBLESHOOTING_TOOLS
-from app.ui import UIProcessor, status
+from app.ui import UIProcessor
 from app.voice import MODELS_DIR, VOICE
 
 
 async def run_pipeline(websocket: WebSocket, groq_api_key: str) -> None:
+    async def send(type: str, **details) -> None:
+        """Send a message to the web page."""
+        await worker.queue_frame(event(type, **details))
+
     session = CallSession()  # this caller's own state
     transport = FastAPIWebsocketTransport(
         websocket=websocket,
@@ -53,6 +58,7 @@ async def run_pipeline(websocket: WebSocket, groq_api_key: str) -> None:
     llm = FailoverLLMService(
         chain=await build_chain(),
         search=lookup_async,
+        on_provider=lambda name, model: send("provider", name=name, model=model),
         settings=FailoverLLMService.Settings(
             system_instruction=build_system_prompt(),
             temperature=0.3,  # low = consistent rather than creative
@@ -91,6 +97,7 @@ async def run_pipeline(websocket: WebSocket, groq_api_key: str) -> None:
             SafetyGuard(session),
             HistoryTrimmer(),
             llm,
+            ToolEvents(),
             tts,
             UIProcessor(),
             transport.output(),
@@ -101,7 +108,7 @@ async def run_pipeline(websocket: WebSocket, groq_api_key: str) -> None:
     worker = PipelineWorker(
         pipeline,
         params=PipelineParams(audio_in_sample_rate=MIC_RATE, audio_out_sample_rate=SPEAKER_RATE),
-        observers=[TimingObserver()],
+        observers=[TimingObserver(on_latency=lambda ms: send("latency", ms=ms))],
         app_resources=session,  # tools receive this as params.app_resources
         enable_rtvi=False,  # Pipecat's own client protocol; our page doesn't use it
     )
@@ -125,7 +132,7 @@ async def run_pipeline(websocket: WebSocket, groq_api_key: str) -> None:
         if message.content:
             apologised = False
             return
-        await worker.queue_frame(status("listening"))  # only noise: leave "thinking"
+        await send("status", value="listening")  # only noise: leave "thinking"
         if not apologised:  # once in a row, so a noisy room doesn't make the bot nag
             apologised = True
             await worker.queue_frame(TTSSpeakFrame(NOT_HEARD, append_to_context=False))
@@ -133,9 +140,8 @@ async def run_pipeline(websocket: WebSocket, groq_api_key: str) -> None:
     @worker.event_handler("on_pipeline_error")
     async def on_error(_worker, frame):
         logger.error(f"[ERROR] {frame.error}")
-        error = {"type": "error", "text": "Something went wrong. Please try again."}
-        await worker.queue_frame(OutputTransportMessageUrgentFrame(message=error))
-        await worker.queue_frame(status("listening"))
+        await send("error", text="Something went wrong. Please try again.")
+        await send("status", value="listening")
 
     # uvicorn already handles Ctrl+C, so Pipecat shouldn't.
     runner = WorkerRunner(handle_sigint=False)

@@ -70,11 +70,17 @@ class FakeStream:
 def run(scripts, breaker=None):
     """Ask for one reply from fake providers a, b, c... Returns a summary."""
 
+    answered_by = []
+
+    async def on_provider(name, model):
+        answered_by.append(name)
+
     async def go():
         chain = [fo.Provider(n, f"model-{n}", "http://fake", None, timeout=0.05) for n in scripts]
         service = fo.FailoverLLMService(
             chain=chain,
             search=fake_search,
+            on_provider=on_provider,
             breaker=breaker or fo.CircuitBreaker(),
             settings=fo.FailoverLLMService.Settings(system_instruction="be nice", model="x"),
         )
@@ -85,10 +91,15 @@ def run(scripts, breaker=None):
         return SimpleNamespace(
             text="".join(d.content or "" for d in deltas),
             tools=[t for d in deltas for t in d.tool_calls or []],
+            answered_by=answered_by,
             requests={n: c.requests for n, c in clients.items()},
         )
 
     return asyncio.run(go())
+
+
+def test_page_is_told_who_answered():
+    assert run({"a": RuntimeError("down"), "b": reply("Hello")}).answered_by == ["b"]
 
 
 def test_first_provider_answers():

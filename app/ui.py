@@ -12,15 +12,15 @@ from pipecat.frames.frames import (
 )
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 
+from app.events import event
+
 
 def status(value: str) -> OutputTransportMessageUrgentFrame:
-    return OutputTransportMessageUrgentFrame(message={"type": "status", "value": value})
+    return event("status", value=value)
 
 
 def transcript(role: str, text: str) -> OutputTransportMessageUrgentFrame:
-    return OutputTransportMessageUrgentFrame(
-        message={"type": "transcript", "role": role, "text": text}
-    )
+    return event("transcript", role=role, text=text)
 
 
 class UIProcessor(FrameProcessor):
@@ -30,6 +30,9 @@ class UIProcessor(FrameProcessor):
 
         if isinstance(frame, (VADUserStartedSpeakingFrame, BotStoppedSpeakingFrame)):
             await self.push_frame(status("listening"))
+            if isinstance(frame, VADUserStartedSpeakingFrame):
+                # Whisper only transcribes finished speech, so there are no partial words to show.
+                await self.push_frame(event("partial", text="…"))
         elif isinstance(frame, VADUserStoppedSpeakingFrame):
             await self.push_frame(status("thinking"))
         elif isinstance(frame, BotStartedSpeakingFrame):
