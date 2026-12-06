@@ -25,6 +25,7 @@ from app.llm_failover import FailoverLLMService, build_chain
 from app.prompts import GREETING, NOT_HEARD, SYSTEM_PROMPT
 from app.serializer import MIC_RATE, SPEAKER_RATE, BrowserSerializer
 from app.timing import TimingObserver
+from app.tools.faq import lookup_async, search_faq
 from app.ui import UIProcessor, status
 from app.voice import MODELS_DIR, VOICE
 
@@ -46,6 +47,7 @@ async def run_pipeline(websocket: WebSocket, groq_api_key: str) -> None:
     )
     llm = FailoverLLMService(
         chain=await build_chain(),
+        search=lookup_async,
         settings=FailoverLLMService.Settings(
             system_instruction=SYSTEM_PROMPT,
             temperature=0.3,  # low = consistent rather than creative
@@ -58,7 +60,8 @@ async def run_pipeline(websocket: WebSocket, groq_api_key: str) -> None:
 
     # The aggregators write both sides of the conversation into `context`.
     # The user one also handles barge-in: when VAD hears speech, it interrupts the bot.
-    context = LLMContext()
+    # Listing a tool here both tells the LLM about it and lets Pipecat run it.
+    context = LLMContext(tools=[search_faq])
     aggregators = LLMContextAggregatorPair(
         context,
         user_params=LLMUserAggregatorParams(

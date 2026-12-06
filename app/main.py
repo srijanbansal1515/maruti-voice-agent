@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse
 from loguru import logger
 
 from app.pipeline import run_pipeline
+from app.tools.faq import get_index
 from app.voice import ensure_voice
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -24,8 +25,9 @@ logger.add(sys.stderr, level="INFO", format="{time:HH:mm:ss.SSS} | {level} | {me
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     # Code before `yield` runs once at startup, so the first caller never
-    # has to wait for the voice download.
+    # has to wait for downloads or for the FAQ to be embedded.
     ensure_voice()
+    get_index()
     yield
 
 

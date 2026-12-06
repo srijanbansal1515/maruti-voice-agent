@@ -1,9 +1,10 @@
 """Tries several LLM providers in order, so one outage doesn't end the conversation."""
 
 import asyncio
+import json
 import os
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 
 from loguru import logger
@@ -12,7 +13,7 @@ from openai.types.chat import ChatCompletionChunk
 from pipecat.processors.aggregators.llm_context import LLMContext
 from pipecat.services.openai.llm import OpenAILLMService
 
-from app.prompts import ALL_FAILED, SAY_AGAIN
+from app.prompts import ALL_FAILED, NOTHING_FOUND, SAY_AGAIN
 
 COOLDOWN_SECS = 60
 
@@ -25,6 +26,8 @@ class Provider:
     key_env: str | None  # the env var holding its key; None = runs locally, needs no key
     timeout: float = 3.0  # longest wait for the first token, and between tokens
     extra: dict = field(default_factory=dict)  # provider-specific request options
+    needs_signatures: bool = False  # see add_signatures()
+    search_first: bool = False  # see add_search_result()
 
 
 PROVIDERS = {
@@ -44,9 +47,17 @@ PROVIDERS = {
             "https://generativelanguage.googleapis.com/v1beta/openai/",
             "GEMINI_API_KEY",
             extra={"reasoning_effort": "minimal"},
+            needs_signatures=True,
         ),
         # Longer wait: a local model may first have to load into memory.
-        Provider("ollama", "qwen2.5:3b", "http://127.0.0.1:11434/v1", None, timeout=15.0),
+        Provider(
+            "ollama",
+            "qwen2.5:3b",
+            "http://127.0.0.1:11434/v1",
+            None,
+            timeout=15.0,
+            search_first=True,
+        ),
     )
 }
 
@@ -116,16 +127,74 @@ def text_chunk(text: str) -> ChatCompletionChunk:
     )
 
 
+def add_signatures(messages: list[dict]) -> list[dict]:
+    """Gemini signs its own tool calls and rejects unsigned ones, including any made by
+    another provider earlier in the call. This placeholder tells it to accept them; it is
+    the same one Pipecat's own Gemini adapter uses."""
+    signature = {"google": {"thought_signature": "skip_thought_signature_validator"}}
+    return [
+        {**m, "tool_calls": [{**c, "extra_content": signature} for c in m["tool_calls"]]}
+        if m.get("tool_calls")
+        else m
+        for m in messages
+    ]
+
+
+async def add_search_result(request: dict, search: Callable[[str], Awaitable[dict]]) -> dict:
+    """The small local model ignores search_faq and makes answers up. So we search for it,
+    and put the result in its instructions."""
+    request = dict(request)
+    tools = request.get("tools")
+    if isinstance(tools, list):
+        request["tools"] = [t for t in tools if t["function"]["name"] != "search_faq"]
+        if not request["tools"]:
+            del request["tools"]
+            request.pop("tool_choice", None)
+
+    system, *rest = request["messages"]
+    # If the last message isn't the user's, another provider already searched this turn.
+    if rest and rest[-1]["role"] == "user":
+        found = await search(rest[-1]["content"])
+        if found["status"] == "found":
+            note = "search_faq was already called for the customer's latest message. Its result:\n"
+            note += json.dumps(found["results"])
+        else:
+            note = NOTHING_FOUND
+        system = {**system, "content": f"{system['content']}\n{note}"}
+    request["messages"] = [system, *rest]
+    return request
+
+
+def one_tool_call_per_chunk(chunk: ChatCompletionChunk, calls_so_far: int) -> list:
+    """Pipecat reads one numbered tool call per chunk. Gemini leaves out the numbers."""
+    chunks = []
+    for call in chunk.choices[0].delta.tool_calls:
+        if getattr(call, "index", None) is None:
+            call.index = calls_so_far + len(chunks)
+        copy = chunk.model_copy(deep=True)
+        copy.choices[0].delta.tool_calls = [call]
+        chunks.append(copy)
+    return chunks
+
+
 class FailoverLLMService(OpenAILLMService):
     """A normal Pipecat LLM service, except that its reply can come from any provider."""
 
     # Not every provider knows OpenAI's "developer" role; Pipecat sends "user" instead.
     supports_developer_role = False
 
-    def __init__(self, *, chain: list[Provider], breaker: CircuitBreaker = BREAKER, **kwargs):
+    def __init__(
+        self,
+        *,
+        chain: list[Provider],
+        search: Callable[[str], Awaitable[dict]],  # the FAQ search, for search_first providers
+        breaker: CircuitBreaker = BREAKER,
+        **kwargs,
+    ):
         # The parent insists on a key for its own client, which we never use.
         super().__init__(api_key="not-used", **kwargs)
         self._chain = chain
+        self._search = search
         self._breaker = breaker
         self._clients = {p.name: make_client(p) for p in chain}
 
@@ -149,7 +218,10 @@ class FailoverLLMService(OpenAILLMService):
 
     async def _reply(self, params: dict) -> AsyncIterator[ChatCompletionChunk]:
         spoken = False  # has the customer heard any of this reply?
-        for provider in self._chain:
+        queue = list(self._chain)
+        retried = False
+        while queue:
+            provider = queue.pop(0)
             wait = self._breaker.seconds_left(provider.name)
             if wait:
                 logger.info(f"[LLM] {provider.name} skipped: failed recently, retry in {wait:.0f}s")
@@ -171,7 +243,14 @@ class FailoverLLMService(OpenAILLMService):
             # An interruption raises CancelledError, which is not an Exception,
             # so the user talking over the bot never counts as a failure.
             except Exception as e:
-                self._breaker.trip(provider.name)
+                if "tool call validation failed" in str(e):
+                    # Qwen sometimes misspells the tool's name. That's a slip, not an
+                    # outage: try once more, and don't block the provider for 60 seconds.
+                    if not retried:
+                        retried = True
+                        queue.insert(0, provider)
+                else:
+                    self._breaker.trip(provider.name)
                 when = "mid-reply" if answering else "before replying"
                 reason = " ".join(f"{type(e).__name__} {e}".split())[:150]
                 logger.warning(f"[LLM] {provider.name} failed {when}: {reason}")
@@ -186,12 +265,17 @@ class FailoverLLMService(OpenAILLMService):
     ) -> AsyncIterator[ChatCompletionChunk]:
         """Stream one provider's reply. Raises if it is slow, broken, empty or cut short."""
         request = {**params, "model": provider.model, **provider.extra}
+        if provider.needs_signatures:
+            request["messages"] = add_signatures(request["messages"])
+        if provider.search_first:
+            request = await add_search_result(request, self._search)
         deadline = time.monotonic() + provider.timeout
         async with asyncio.timeout(provider.timeout):
             response = await self._clients[provider.name].chat.completions.create(**request)
 
         held = []  # chunks that must wait until the reply is known to be complete
         got_content = finished = False
+        tool_calls = 0
         try:
             chunks = aiter(response)
             while True:
@@ -208,9 +292,13 @@ class FailoverLLMService(OpenAILLMService):
                 if delta and delta.content and not delta.tool_calls:
                     got_content = got_content or bool(delta.content.strip())
                     yield chunk  # text: speak it straight away
+                elif delta and delta.tool_calls:
+                    # Held back, so half a booking request never runs.
+                    got_content = True
+                    new = one_tool_call_per_chunk(chunk, tool_calls)
+                    tool_calls += len(new)
+                    held.extend(new)
                 else:
-                    # Tool calls are held back, so half a booking request never runs.
-                    got_content = got_content or bool(delta and delta.tool_calls)
                     held.append(chunk)
         finally:
             await response.close()

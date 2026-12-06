@@ -7,7 +7,13 @@ import pytest
 from pipecat.processors.aggregators.llm_context import LLMContext
 
 import app.llm_failover as fo
-from app.prompts import ALL_FAILED, SAY_AGAIN
+from app.prompts import ALL_FAILED, NOTHING_FOUND, SAY_AGAIN
+
+
+
+async def fake_search(_query):
+    return {"status": "found", "results": ["cover lasts a while"]}
+
 
 STALL = object()  # in a script: go silent
 
@@ -16,7 +22,9 @@ def chunk(text=None, tool=None, finish=None):
     c = fo.text_chunk(text)
     c.choices[0].finish_reason = finish
     if tool:
-        c.choices[0].delta = SimpleNamespace(content=None, tool_calls=[tool])
+        tools = tool if isinstance(tool, list) else [tool]
+        calls = [SimpleNamespace(name=t, index=None) for t in tools]  # like Gemini: no index
+        c.choices[0].delta = SimpleNamespace(content=None, tool_calls=calls)
     return c
 
 
@@ -66,6 +74,7 @@ def run(scripts, breaker=None):
         chain = [fo.Provider(n, f"model-{n}", "http://fake", None, timeout=0.05) for n in scripts]
         service = fo.FailoverLLMService(
             chain=chain,
+            search=fake_search,
             breaker=breaker or fo.CircuitBreaker(),
             settings=fo.FailoverLLMService.Settings(system_instruction="be nice", model="x"),
         )
@@ -118,7 +127,38 @@ def test_partial_tool_call_is_discarded():
 
 def test_complete_tool_call_goes_through():
     result = run({"a": [chunk(tool="book"), chunk(finish="tool_calls")]})
-    assert result.tools == ["book"]
+    assert [t.name for t in result.tools] == ["book"]
+
+
+def test_unnumbered_tool_calls_get_numbers():
+    result = run({"a": [chunk(tool=["x", "y"]), chunk(tool="z"), chunk(finish="tool_calls")]})
+    assert [(t.name, t.index) for t in result.tools] == [("x", 0), ("y", 1), ("z", 2)]
+
+
+TOOL_CALL = {"role": "assistant", "tool_calls": [{"id": "1", "function": {"name": "search_faq"}}]}
+SYSTEM, USER = {"role": "system", "content": "rules"}, {"role": "user", "content": "warranty?"}
+TOOL_RESULT = {"role": "tool", "tool_call_id": "1", "content": "{}"}
+
+
+def test_gemini_signatures_are_added_to_a_copy():
+    signed = fo.add_signatures([USER, TOOL_CALL])
+    assert signed[0] == USER
+    assert "extra_content" in signed[1]["tool_calls"][0]
+    assert "extra_content" not in TOOL_CALL["tool_calls"][0]  # shared history is untouched
+
+
+def test_search_first_puts_the_result_in_the_prompt():
+    tools = [{"function": {"name": "search_faq"}}, {"function": {"name": "other"}}]
+    request = {"messages": [SYSTEM, USER], "tools": tools}
+    result = asyncio.run(fo.add_search_result(request, fake_search))
+    assert "cover lasts a while" in result["messages"][0]["content"]
+    assert [t["function"]["name"] for t in result["tools"]] == ["other"]
+    assert request == {"messages": [SYSTEM, USER], "tools": tools}
+
+
+def test_search_first_is_skipped_if_already_searched():
+    request = {"messages": [SYSTEM, USER, TOOL_CALL, TOOL_RESULT]}
+    assert asyncio.run(fo.add_search_result(request, fake_search)) == request
 
 
 def test_apology_when_all_fail():
@@ -146,13 +186,33 @@ def test_breaker_skips_then_recovers():
     assert run({"a": reply("A"), "b": reply("B")}, breaker).text == "A"
 
 
+def test_misspelt_tool_name_is_retried_and_does_not_trip_breaker():
+    breaker = fo.CircuitBreaker()
+    slip = RuntimeError("tool call validation failed: attempted to call tool 'search_fqa'")
+    result = run({"a": [slip], "b": reply("B")}, breaker)
+    assert len(result.requests["a"]) == 2  # one retry, then the next provider
+    assert result.text == "B"
+    assert breaker.seconds_left("a") == 0
+
+
+def test_search_first_is_firm_when_nothing_is_found():
+    async def nothing(_query):
+        return {"status": "not_found"}
+
+    result = asyncio.run(fo.add_search_result({"messages": [SYSTEM, USER]}, nothing))
+    assert NOTHING_FOUND in result["messages"][0]["content"]
+
+
 def test_interruption_does_not_trip_breaker():
     breaker = fo.CircuitBreaker()
 
     async def go():
         provider = fo.Provider("a", "m", "http://fake", None, timeout=30)
         service = fo.FailoverLLMService(
-            chain=[provider], breaker=breaker, settings=fo.FailoverLLMService.Settings(model="x")
+            chain=[provider],
+            search=fake_search,
+            breaker=breaker,
+            settings=fo.FailoverLLMService.Settings(model="x"),
         )
         service._clients = {"a": FakeClient([chunk("Hi"), STALL])}
 
