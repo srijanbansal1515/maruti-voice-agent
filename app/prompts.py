@@ -5,6 +5,16 @@ GREETING = "Namaste, welcome to Maruti Suzuki. How may I help you today?"
 # Spoken when we heard a sound but no words.
 NOT_HEARD = "Sorry, I did not catch that. Could you please say it again?"
 
+# Spoken when one LLM provider fails mid-sentence and another takes over. The dots
+# end the broken sentence, so the two don't run together.
+SAY_AGAIN = "... Sorry, let me say that again. "
+
+# Spoken when every LLM provider has failed.
+ALL_FAILED = (
+    "I am sorry, I am having a technical problem. "
+    "Would you like one of our advisors to call you back?"
+)
+
 # Sent with every LLM request. It is not part of the history, so it is never trimmed.
 SYSTEM_PROMPT = """\
 You are the Maruti Suzuki virtual assistant, talking to a customer in India by voice.

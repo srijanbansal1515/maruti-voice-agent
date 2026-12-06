@@ -13,7 +13,6 @@ from pipecat.processors.aggregators.llm_response_universal import (
     LLMUserAggregatorParams,
 )
 from pipecat.processors.audio.vad_processor import VADProcessor
-from pipecat.services.groq.llm import GroqLLMService
 from pipecat.services.groq.stt import GroqSTTService
 from pipecat.services.piper.tts import PiperTTSService
 from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
@@ -22,6 +21,7 @@ from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
 
 from app.history import HistoryTrimmer
+from app.llm_failover import FailoverLLMService, build_chain
 from app.prompts import GREETING, NOT_HEARD, SYSTEM_PROMPT
 from app.serializer import MIC_RATE, SPEAKER_RATE, BrowserSerializer
 from app.timing import TimingObserver
@@ -44,14 +44,12 @@ async def run_pipeline(websocket: WebSocket, groq_api_key: str) -> None:
         settings=GroqSTTService.Settings(model="whisper-large-v3-turbo"),
         ttfs_p99_latency=2.0,  # the longest we normally expect to wait for a transcript
     )
-    llm = GroqLLMService(
-        api_key=groq_api_key,
-        settings=GroqLLMService.Settings(
-            model="qwen/qwen3.8-27b",
+    llm = FailoverLLMService(
+        chain=await build_chain(),
+        settings=FailoverLLMService.Settings(
             system_instruction=SYSTEM_PROMPT,
             temperature=0.3,  # low = consistent rather than creative
             max_tokens=150,  # hard stop for a rambling reply
-            reasoning_effort="none",  # no hidden "thinking": faster, and never read aloud
         ),
     )
     tts = PiperTTSService(

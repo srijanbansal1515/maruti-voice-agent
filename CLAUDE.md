@@ -9,7 +9,7 @@ All data (FAQ, dealers, troubleshooting) is SAMPLE data we write ourselves.
 - Python 3.11+, FastAPI + uvicorn, WebSocket transport (no WebRTC)
 - Pipecat (pipecat-ai) pipeline: Silero VAD -> STT -> LLM -> TTS
 - STT: Groq Whisper-large-v3-turbo. Fallback: faster-whisper (local)
-- LLM: Groq Qwen 3.8 27B (Llama 3.3 70B is no longer available on Groq), fallback Gemini Flash, fallback Ollama (local)
+- LLM: Groq Qwen 3.8 27B (Llama 3.3 70B is no longer available on Groq), fallback Gemini 3.5 Flash-Lite, fallback Ollama qwen2.5:3b (local)
 - TTS: Piper (local, open source)
 - RAG: fastembed + numpy cosine similarity over data/faq.md (no vector DB)
 - Storage: sqlite3. Validation: pydantic. Secrets: python-dotenv (.env, never committed)
