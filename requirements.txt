@@ -1,7 +1,8 @@
 # Pinned: Pipecat's API changes between versions.
-pipecat-ai[silero,groq,google,websocket]==1.18.0
+pipecat-ai[silero,groq,google,websocket,piper]==1.18.0
 fastapi
 uvicorn
 pydantic
 python-dotenv
+certifi
 pytest
