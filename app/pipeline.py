@@ -22,9 +22,10 @@ from pipecat.workers.runner import WorkerRunner
 
 from app.history import HistoryTrimmer
 from app.llm_failover import FailoverLLMService, build_chain
-from app.prompts import GREETING, NOT_HEARD, SYSTEM_PROMPT
+from app.prompts import GREETING, NOT_HEARD, build_system_prompt
 from app.serializer import MIC_RATE, SPEAKER_RATE, BrowserSerializer
 from app.timing import TimingObserver
+from app.tools.booking import BOOKING_TOOLS
 from app.tools.faq import lookup_async, search_faq
 from app.ui import UIProcessor, status
 from app.voice import MODELS_DIR, VOICE
@@ -49,9 +50,9 @@ async def run_pipeline(websocket: WebSocket, groq_api_key: str) -> None:
         chain=await build_chain(),
         search=lookup_async,
         settings=FailoverLLMService.Settings(
-            system_instruction=SYSTEM_PROMPT,
+            system_instruction=build_system_prompt(),
             temperature=0.3,  # low = consistent rather than creative
-            max_tokens=150,  # hard stop for a rambling reply
+            max_tokens=300,  # hard stop for rambling, with room for a full booking request
         ),
     )
     tts = PiperTTSService(
@@ -61,7 +62,7 @@ async def run_pipeline(websocket: WebSocket, groq_api_key: str) -> None:
     # The aggregators write both sides of the conversation into `context`.
     # The user one also handles barge-in: when VAD hears speech, it interrupts the bot.
     # Listing a tool here both tells the LLM about it and lets Pipecat run it.
-    context = LLMContext(tools=[search_faq])
+    context = LLMContext(tools=[search_faq, *BOOKING_TOOLS])
     aggregators = LLMContextAggregatorPair(
         context,
         user_params=LLMUserAggregatorParams(

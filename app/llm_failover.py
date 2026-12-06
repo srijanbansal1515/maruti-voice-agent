@@ -13,7 +13,7 @@ from openai.types.chat import ChatCompletionChunk
 from pipecat.processors.aggregators.llm_context import LLMContext
 from pipecat.services.openai.llm import OpenAILLMService
 
-from app.prompts import ALL_FAILED, NOTHING_FOUND, SAY_AGAIN
+from app.prompts import ALL_FAILED, NO_BOOKINGS, NOTHING_FOUND, SAY_AGAIN
 
 COOLDOWN_SECS = 60
 
@@ -27,7 +27,7 @@ class Provider:
     timeout: float = 3.0  # longest wait for the first token, and between tokens
     extra: dict = field(default_factory=dict)  # provider-specific request options
     needs_signatures: bool = False  # see add_signatures()
-    search_first: bool = False  # see add_search_result()
+    small_model: bool = False  # see adapt_for_small_model()
 
 
 PROVIDERS = {
@@ -56,7 +56,7 @@ PROVIDERS = {
             "http://127.0.0.1:11434/v1",
             None,
             timeout=15.0,
-            search_first=True,
+            small_model=True,
         ),
     )
 }
@@ -140,19 +140,13 @@ def add_signatures(messages: list[dict]) -> list[dict]:
     ]
 
 
-async def add_search_result(request: dict, search: Callable[[str], Awaitable[dict]]) -> dict:
-    """The small local model ignores search_faq and makes answers up. So we search for it,
-    and put the result in its instructions."""
-    request = dict(request)
-    tools = request.get("tools")
-    if isinstance(tools, list):
-        request["tools"] = [t for t in tools if t["function"]["name"] != "search_faq"]
-        if not request["tools"]:
-            del request["tools"]
-            request.pop("tool_choice", None)
-
+async def adapt_for_small_model(request: dict, search: Callable[[str], Awaitable[dict]]) -> dict:
+    """The small local model ignores tools and makes things up: FAQ answers, even bookings.
+    So we take its tools away, search the FAQ for it, and tell it that it can't book."""
+    request = {k: v for k, v in request.items() if k not in ("tools", "tool_choice")}
     system, *rest = request["messages"]
-    # If the last message isn't the user's, another provider already searched this turn.
+    # If the last message isn't the user's, another provider already ran a tool this turn,
+    # and all that's left is to tell the customer the result.
     if rest and rest[-1]["role"] == "user":
         found = await search(rest[-1]["content"])
         if found["status"] == "found":
@@ -160,7 +154,7 @@ async def add_search_result(request: dict, search: Callable[[str], Awaitable[dic
             note += json.dumps(found["results"])
         else:
             note = NOTHING_FOUND
-        system = {**system, "content": f"{system['content']}\n{note}"}
+        system = {**system, "content": f"{system['content']}\n{NO_BOOKINGS}\n{note}"}
     request["messages"] = [system, *rest]
     return request
 
@@ -187,7 +181,7 @@ class FailoverLLMService(OpenAILLMService):
         self,
         *,
         chain: list[Provider],
-        search: Callable[[str], Awaitable[dict]],  # the FAQ search, for search_first providers
+        search: Callable[[str], Awaitable[dict]],  # the FAQ search, for small_model providers
         breaker: CircuitBreaker = BREAKER,
         **kwargs,
     ):
@@ -267,8 +261,8 @@ class FailoverLLMService(OpenAILLMService):
         request = {**params, "model": provider.model, **provider.extra}
         if provider.needs_signatures:
             request["messages"] = add_signatures(request["messages"])
-        if provider.search_first:
-            request = await add_search_result(request, self._search)
+        if provider.small_model:
+            request = await adapt_for_small_model(request, self._search)
         deadline = time.monotonic() + provider.timeout
         async with asyncio.timeout(provider.timeout):
             response = await self._clients[provider.name].chat.completions.create(**request)
@@ -288,6 +282,10 @@ class FailoverLLMService(OpenAILLMService):
                 choice = chunk.choices[0] if chunk.choices else None
                 delta = choice.delta if choice else None
                 finished = finished or bool(choice and choice.finish_reason)
+                if choice and choice.finish_reason == "length" and (
+                    tool_calls or (delta and delta.tool_calls)
+                ):
+                    raise RuntimeError("tool call was cut off by the token limit")
 
                 if delta and delta.content and not delta.tool_calls:
                     got_content = got_content or bool(delta.content.strip())

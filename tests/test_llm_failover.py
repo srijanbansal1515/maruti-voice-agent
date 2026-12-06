@@ -7,7 +7,7 @@ import pytest
 from pipecat.processors.aggregators.llm_context import LLMContext
 
 import app.llm_failover as fo
-from app.prompts import ALL_FAILED, NOTHING_FOUND, SAY_AGAIN
+from app.prompts import ALL_FAILED, NO_BOOKINGS, NOTHING_FOUND, SAY_AGAIN
 
 
 
@@ -130,6 +130,11 @@ def test_complete_tool_call_goes_through():
     assert [t.name for t in result.tools] == ["book"]
 
 
+def test_tool_call_cut_off_by_token_limit_is_discarded():
+    result = run({"a": [chunk(tool="half"), chunk(finish="length")], "b": reply("Hello")})
+    assert result.tools == [] and result.text == "Hello"
+
+
 def test_unnumbered_tool_calls_get_numbers():
     result = run({"a": [chunk(tool=["x", "y"]), chunk(tool="z"), chunk(finish="tool_calls")]})
     assert [(t.name, t.index) for t in result.tools] == [("x", 0), ("y", 1), ("z", 2)]
@@ -147,18 +152,18 @@ def test_gemini_signatures_are_added_to_a_copy():
     assert "extra_content" not in TOOL_CALL["tool_calls"][0]  # shared history is untouched
 
 
-def test_search_first_puts_the_result_in_the_prompt():
-    tools = [{"function": {"name": "search_faq"}}, {"function": {"name": "other"}}]
-    request = {"messages": [SYSTEM, USER], "tools": tools}
-    result = asyncio.run(fo.add_search_result(request, fake_search))
+def test_small_model_gets_search_result_and_no_tools():
+    request = {"messages": [SYSTEM, USER], "tools": ["x"], "tool_choice": "auto"}
+    result = asyncio.run(fo.adapt_for_small_model(request, fake_search))
     assert "cover lasts a while" in result["messages"][0]["content"]
-    assert [t["function"]["name"] for t in result["tools"]] == ["other"]
-    assert request == {"messages": [SYSTEM, USER], "tools": tools}
+    assert NO_BOOKINGS in result["messages"][0]["content"]
+    assert "tools" not in result and "tool_choice" not in result
+    assert request["messages"] == [SYSTEM, USER]  # shared history is untouched
 
 
-def test_search_first_is_skipped_if_already_searched():
+def test_small_model_just_reports_a_tool_result():
     request = {"messages": [SYSTEM, USER, TOOL_CALL, TOOL_RESULT]}
-    assert asyncio.run(fo.add_search_result(request, fake_search)) == request
+    assert asyncio.run(fo.adapt_for_small_model(request, fake_search)) == request
 
 
 def test_apology_when_all_fail():
@@ -195,11 +200,11 @@ def test_misspelt_tool_name_is_retried_and_does_not_trip_breaker():
     assert breaker.seconds_left("a") == 0
 
 
-def test_search_first_is_firm_when_nothing_is_found():
+def test_small_model_is_told_firmly_when_nothing_is_found():
     async def nothing(_query):
         return {"status": "not_found"}
 
-    result = asyncio.run(fo.add_search_result({"messages": [SYSTEM, USER]}, nothing))
+    result = asyncio.run(fo.adapt_for_small_model({"messages": [SYSTEM, USER]}, nothing))
     assert NOTHING_FOUND in result["messages"][0]["content"]
 
 

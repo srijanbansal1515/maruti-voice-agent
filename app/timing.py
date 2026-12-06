@@ -1,8 +1,10 @@
-"""Logs speech start/stop, the transcript and how long each stage took."""
+"""Logs speech start/stop, the transcript, tool calls and how long each stage took."""
 
 from loguru import logger
 from pipecat.frames.frames import (
     BotStartedSpeakingFrame,
+    FunctionCallInProgressFrame,
+    FunctionCallResultFrame,
     InterruptionFrame,
     LLMContextFrame,
     LLMTextFrame,
@@ -51,6 +53,10 @@ class TimingObserver(BaseObserver):
         elif isinstance(frame, LLMTextFrame) and self._llm_asked is not None:
             logger.info(f"[LLM] {self._since(self._llm_asked, now)} to first token")
             self._llm_asked, self._first_token = None, now
+        elif isinstance(frame, FunctionCallInProgressFrame):
+            logger.info(f"[TOOL] {frame.function_name} called with {dict(frame.arguments)}")
+        elif isinstance(frame, FunctionCallResultFrame):
+            logger.info(f"[TOOL] {frame.function_name} returned {str(frame.result)[:400]}")
         elif isinstance(frame, TTSAudioRawFrame) and self._first_token is not None:
             # Includes waiting for the LLM to finish its first sentence.
             logger.info(f"[TTS] {self._since(self._first_token, now)} from first token to audio")

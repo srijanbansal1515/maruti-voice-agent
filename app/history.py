@@ -3,7 +3,8 @@
 from pipecat.frames.frames import Frame, LLMContextFrame
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 
-MAX_TURNS = 6
+# A booking takes 10 to 12 turns; forgetting the start would lose the customer's details.
+MAX_TURNS = 20
 
 
 def keep_last_turns(messages: list, max_turns: int = MAX_TURNS) -> list:

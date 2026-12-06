@@ -1,0 +1,16 @@
+{
+  "note": "SAMPLE DATA for a demo. These dealers are invented and are not real Maruti Suzuki dealerships.",
+  "city_aliases": {"New Delhi": "Delhi", "Bombay": "Mumbai", "Bangalore": "Bengaluru", "Poona": "Pune"},
+  "models": ["Swift", "Baleno", "Brezza", "Dzire", "Ertiga", "Fronx", "Grand Vitara", "WagonR", "Alto K10", "Celerio"],
+  "service_types": ["periodic service", "general check-up", "AC service", "brake service", "tyre and alignment"],
+  "dealers": [
+    {"name": "Capital Motors", "city": "Delhi", "area": "Connaught Place", "weekday_slots": ["10:00", "12:00", "15:00", "17:00"], "saturday_slots": ["10:00", "12:00"]},
+    {"name": "Yamuna Cars", "city": "Delhi", "area": "Dwarka", "weekday_slots": ["10:00", "12:00", "15:00", "17:00"], "saturday_slots": ["10:00"]},
+    {"name": "Seaside Motors", "city": "Mumbai", "area": "Andheri", "weekday_slots": ["10:00", "12:00", "15:00", "17:00"], "saturday_slots": ["10:00", "12:00"]},
+    {"name": "Harbour Cars", "city": "Mumbai", "area": "Vashi", "weekday_slots": ["10:00", "12:00", "15:00", "17:00"], "saturday_slots": ["12:00", "15:00"]},
+    {"name": "Garden City Motors", "city": "Bengaluru", "area": "Indiranagar", "weekday_slots": ["10:00", "12:00", "15:00", "17:00"], "saturday_slots": ["10:00", "12:00"]},
+    {"name": "Lakeview Cars", "city": "Bengaluru", "area": "Whitefield", "weekday_slots": ["10:00", "12:00", "15:00", "17:00"], "saturday_slots": ["10:00", "15:00"]},
+    {"name": "Sahyadri Motors", "city": "Pune", "area": "Kothrud", "weekday_slots": ["10:00", "12:00", "15:00", "17:00"], "saturday_slots": ["10:00", "12:00"]},
+    {"name": "Deccan Cars", "city": "Pune", "area": "Hinjewadi", "weekday_slots": ["10:00", "12:00", "15:00", "17:00"], "saturday_slots": ["12:00"]}
+  ]
+}

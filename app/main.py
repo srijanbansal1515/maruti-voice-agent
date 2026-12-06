@@ -10,6 +10,7 @@ from fastapi import FastAPI, WebSocket
 from fastapi.responses import FileResponse
 from loguru import logger
 
+from app.db import init_db
 from app.pipeline import run_pipeline
 from app.tools.faq import get_index
 from app.voice import ensure_voice
@@ -28,6 +29,7 @@ async def lifespan(_app: FastAPI):
     # has to wait for downloads or for the FAQ to be embedded.
     ensure_voice()
     get_index()
+    init_db()
     yield
 
 
