@@ -1,0 +1,103 @@
+MARUTI SUZUKI VOICE ASSISTANT: DEMO SCOPE
+=========================================
+This is an interview demo. It is not affiliated with Maruti Suzuki.
+All dealers, answers and repair steps are SAMPLE data, not official information.
+Bookings are saved only in this demo. No real dealer is contacted.
+
+
+1. WHAT IT CAN DO
+-----------------
+- Book a test drive
+- Book a vehicle service
+- Troubleshoot common car problems
+- Answer common questions (FAQ)
+- Give a fixed safety warning in an emergency
+
+
+2. CITIES AND DEALERS (all dealers are invented)
+------------------------------------------------
+Delhi       Capital Motors (Connaught Place), Yamuna Cars (Dwarka)
+Mumbai      Seaside Motors (Andheri), Harbour Cars (Vashi)
+Bengaluru   Garden City Motors (Indiranagar), Lakeview Cars (Whitefield)
+Pune        Sahyadri Motors (Kothrud), Deccan Cars (Hinjewadi)
+
+No other city is supported.
+
+
+3. BOOKINGS
+-----------
+Dates       From tomorrow up to 14 days ahead
+Weekdays    10 AM, 12 PM, 3 PM, 5 PM
+Saturday    One or two slots, depending on the dealer
+Sunday      Closed
+
+Test drive models (10):
+  Swift, Baleno, Brezza, Dzire, Ertiga, Fronx, Grand Vitara, WagonR,
+  Alto K10, Celerio
+
+Service types (5):
+  Periodic service, general check-up, AC service, brake service,
+  tyre and alignment
+
+- Needs a 10-digit Indian mobile number; a service also needs the
+  car's registration number.
+- Each slot takes one test drive and one service per dealer.
+- It cannot change or cancel a booking.
+
+
+4. FAQ TOPICS (31 sample answers)
+---------------------------------
+Warranty        What it covers, what voids it, extended, transfer on sale
+Service         How often, free services, what is done, time taken,
+                pick-up and drop
+Showrooms       Arena and Nexa, servicing a Nexa car at Arena
+Car loans       EMI, documents, closing early
+Insurance       Types, renewal, claims after an accident
+CNG and hybrid  How they work, adding a CNG kit later
+Mileage         What to expect, how to improve it
+Car care        Tyres, battery, accessories
+Documents       For a test drive, for buying a car
+Help            Breakdown, recalls, complaints, cancelling a car purchase
+
+It does NOT have prices, offers, discounts, waiting periods or detailed
+car specifications. For these it should offer a callback.
+
+
+5. CAR PROBLEMS IT CAN TROUBLESHOOT (8)
+---------------------------------------
+- Car won't start or engine cranks slowly
+- Weak or no AC cooling
+- Brake noise or soft brake
+- Dashboard warning light
+- Car pulling to one side or steering vibration
+- Poor mileage
+- Battery draining
+- Strange engine noise
+
+Each ends in: solved, book a service, or roadside assistance.
+
+
+6. PLEASE NOTE: THIS IS A DEMO
+------------------------------
+SAFETY
+- Do not rely on it in a real emergency. In India, call 112.
+- The roadside assistance number it reads out is a PLACEHOLDER.
+- It spots danger by matching words, so it can miss unusual phrasing.
+
+NOT CONNECTED TO ANYTHING REAL
+- "A human advisor will call you back" is only words. Nobody will call.
+- No SMS or email confirmation is sent.
+
+PRIVACY
+- Please use a made-up name and phone number.
+- There is no login. Details are stored and logged without encryption.
+- What you say is sent to outside AI services (Groq, and Google Gemini
+  as a backup).
+
+LIMITS
+- English only.
+- It can mishear names and numbers, so check what it reads back.
+- It can make mistakes, as any AI can.
+- Reconnecting starts a new conversation.
+- It uses free AI services with usage limits. When busy, it switches to a
+  backup. The last backup cannot book or troubleshoot.

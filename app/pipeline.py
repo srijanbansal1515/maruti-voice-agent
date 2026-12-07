@@ -29,7 +29,7 @@ from app.serializer import MIC_RATE, SPEAKER_RATE, BrowserSerializer
 from app.session import CallSession
 from app.timing import TimingObserver
 from app.ui import UIProcessor
-from app.voice import MODELS_DIR, VOICE
+from app.voice import MODELS_DIR, SPEAKER_ID, VOICE
 
 
 async def run_pipeline(websocket: WebSocket, groq_api_key: str) -> None:
@@ -57,7 +57,8 @@ async def run_pipeline(websocket: WebSocket, groq_api_key: str) -> None:
         on_provider=lambda name, model: send("provider", name=name, model=model),
     )
     tts = PiperTTSService(
-        download_dir=MODELS_DIR, settings=PiperTTSService.Settings(voice=VOICE)
+        download_dir=MODELS_DIR,
+        settings=PiperTTSService.Settings(voice=VOICE, speaker_id=SPEAKER_ID),
     )
 
     # The aggregators write both sides of the conversation into `context`.

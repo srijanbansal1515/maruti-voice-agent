@@ -2,7 +2,7 @@
 
 from app import catalog
 
-GREETING = "Namaste, welcome to Maruti Suzuki. How may I help you today?"
+GREETING = "Hello, welcome to Maruti Suzuki. How may I help you today?"
 
 # Spoken when we heard a sound but no words.
 NOT_HEARD = "Sorry, I did not catch that. Could you please say it again?"
