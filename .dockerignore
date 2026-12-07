@@ -1,0 +1,9 @@
+# Ignore everything, then list what the image needs. Secrets can't slip in by accident.
+*
+!requirements.txt
+!app
+!data
+!web
+**/__pycache__
+**/.DS_Store
+data/*.db*

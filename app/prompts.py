@@ -10,6 +10,12 @@ GOODBYE = (
     "Goodbye, and have a wonderful day."
 )
 
+# Spoken when a call reaches the time limit, just before we hang up.
+TIME_UP = (
+    "I am so sorry, but we have reached the time limit for this demo call. "
+    "Thank you so much for calling Maruti Suzuki. Goodbye, and have a wonderful day."
+)
+
 # Spoken when we heard a sound but no words.
 NOT_HEARD = "I am so sorry, I could not hear that clearly. Could you please say it once more?"
 

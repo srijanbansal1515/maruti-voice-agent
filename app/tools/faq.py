@@ -14,7 +14,7 @@ import numpy as np
 from loguru import logger
 from pipecat.services.llm_service import FunctionCallParams
 
-from app.embeddings import ROOT, embed
+from app.embeddings import ROOT, embed, embed_once
 
 FAQ_FILE = ROOT / "data" / "faq.md"
 # Measured: questions our FAQ covers score about 0.69 and up, most others below 0.64.
@@ -31,7 +31,7 @@ def parse_faq(text: str) -> list[dict]:
 class FaqIndex:
     def __init__(self, entries: list[dict]):
         self.entries = entries
-        self._vectors = embed([f"{e['question']} {e['answer']}" for e in entries])
+        self._vectors = embed_once([f"{e['question']} {e['answer']}" for e in entries])
 
     def search(self, query: str) -> list[dict]:
         """The closest entries, best first. A score of 1.0 means identical meaning."""

@@ -13,7 +13,7 @@ import numpy as np
 from loguru import logger
 from pipecat.services.llm_service import FunctionCallParams
 
-from app.embeddings import ROOT, embed
+from app.embeddings import ROOT, embed, embed_once
 from app.safety import find_hazards, new_hazards, roadside_info, safety_message
 from app.session import CallSession
 
@@ -33,7 +33,7 @@ _UNSURE = re.compile(r"\b(?:not sure|unsure|don't know|no idea|can't tell|cannot
 @lru_cache(maxsize=1)
 def _examples() -> tuple[list[str], np.ndarray]:
     pairs = [(t["id"], e) for t in TREES.values() for e in t["examples"]]
-    return [tree for tree, _ in pairs], embed([example for _, example in pairs])
+    return [tree for tree, _ in pairs], embed_once([example for _, example in pairs])
 
 
 def load_trees() -> None:

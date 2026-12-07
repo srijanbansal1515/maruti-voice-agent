@@ -113,6 +113,7 @@ PRIVACY
 
 LIMITS
 - English only.
+- Calls end after 5 minutes, and the number of calls is limited.
 - It can mishear names and numbers, so check what it reads back.
 - It can make mistakes, as any AI can.
 - Reconnecting starts a new conversation.

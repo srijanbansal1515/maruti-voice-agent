@@ -1,0 +1,16 @@
+# Tells Render how to run the app. See README.md.
+services:
+  - type: web
+    name: maruti-voice-agent
+    runtime: docker
+    plan: free # 0.1 CPU and 512 MB. For smooth speech, use a plan with at least 1 CPU and 2 GB.
+    region: singapore # the closest to India
+    healthCheckPath: /health
+    envVars:
+      - key: LLM_CHAIN
+        value: groq,gemini
+      # sync: false = not stored here; Render asks you to type it in.
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false

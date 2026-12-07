@@ -1,5 +1,7 @@
 """Builds and runs the voice pipeline for one browser connection."""
 
+import asyncio
+
 from fastapi import WebSocket
 from loguru import logger
 from pipecat.audio.vad.silero import SileroVADAnalyzer
@@ -23,8 +25,9 @@ from app.agent import make_context, make_llm
 from app.events import ToolEvents, event
 from app.goodbye import GoodbyeGuard, GoodbyeWatcher
 from app.history import HistoryTrimmer
+from app.limits import max_call_seconds
 from app.llm_failover import build_chain
-from app.prompts import GREETING, NOT_HEARD
+from app.prompts import GREETING, NOT_HEARD, TIME_UP
 from app.safety import SafetyGuard
 from app.serializer import MIC_RATE, SPEAKER_RATE, BrowserSerializer
 from app.session import CallSession
@@ -141,7 +144,24 @@ async def run_pipeline(websocket: WebSocket, groq_api_key: str) -> None:
         await send("error", text="Something went wrong. Please try again.")
         await send("status", value="listening")
 
+    async def limit_call_time() -> None:
+        await asyncio.sleep(max_call_seconds())
+        if not session.ended:
+            logger.info("[CALL] time limit reached")
+            session.ended = True
+            await send("ending")  # the page stops the mic
+            farewell = TTSSpeakFrame(TIME_UP)
+            farewell.interruptible = False
+            await worker.queue_frame(farewell)
+            await hang_up()
+        await asyncio.sleep(30)  # time to finish speaking
+        await worker.cancel()  # in case something got stuck
+
     # uvicorn already handles Ctrl+C, so Pipecat shouldn't.
     runner = WorkerRunner(handle_sigint=False)
     await runner.add_workers(worker)
-    await runner.run()  # returns when the browser disconnects
+    timer = asyncio.create_task(limit_call_time())
+    try:
+        await runner.run()  # returns when the call ends
+    finally:
+        timer.cancel()

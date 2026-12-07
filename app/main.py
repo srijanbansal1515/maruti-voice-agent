@@ -12,11 +12,14 @@ from fastapi.staticfiles import StaticFiles
 from loguru import logger
 
 from app.db import init_db, recent_bookings
+from app.embeddings import embed
 from app.events import mask_phone
+from app.limits import LIMITER, caller_ip, from_our_page
+from app.memory import memory_used
 from app.pipeline import run_pipeline
 from app.tools.faq import get_index
 from app.tools.troubleshoot import load_trees
-from app.voice import ensure_voice
+from app.voice import ensure_voice, load_voice
 
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
@@ -31,9 +34,12 @@ async def lifespan(_app: FastAPI):
     # Code before `yield` runs once at startup, so the first caller never
     # has to wait for downloads or for the FAQ to be embedded.
     ensure_voice()
+    load_voice()
     get_index()
     load_trees()
     init_db()
+    embed(["warm up"])  # loads the embedding model
+    logger.info(f"Server ready, using {memory_used()} of memory")
     yield
 
 
@@ -61,10 +67,23 @@ def bookings():
 
 @app.websocket("/ws")
 async def voice(websocket: WebSocket):
+    if not from_our_page(websocket.headers):
+        await websocket.close()  # before accepting, so the browser gets "403 Forbidden"
+        return
     await websocket.accept()
     api_key = os.getenv("GROQ_API_KEY")
     if not api_key:
         await websocket.send_json({"type": "error", "text": "GROQ_API_KEY is missing in .env"})
         await websocket.close()
         return
-    await run_pipeline(websocket, api_key)
+    ip = caller_ip(websocket.headers, websocket.client.host if websocket.client else None)
+    refusal = LIMITER.try_start(ip)
+    if refusal:
+        logger.warning(f"[LIMIT] call refused: {refusal}")
+        await websocket.send_json({"type": "error", "text": refusal})
+        await websocket.close()
+        return
+    try:
+        await run_pipeline(websocket, api_key)
+    finally:
+        LIMITER.finish()
