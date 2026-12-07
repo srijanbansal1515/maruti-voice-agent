@@ -3,7 +3,7 @@ import { CallAudio } from "./audio.js";
 
 const $ = (id) => document.getElementById(id);
 const STATUS = {
-  stopped: "Not connected", connecting: "Connecting", disconnected: "Disconnected",
+  stopped: "Not connected", ending: "Ending call", ended: "Call ended", connecting: "Connecting", disconnected: "Disconnected",
   listening: "Listening", thinking: "Thinking", speaking: "Speaking",
 };
 let call = null; // the current call: { audio, ws }
@@ -97,11 +97,18 @@ async function loadBookings() {
 
 const HANDLERS = {
   interrupt: () => call.audio.stopPlayback(),
+  // The goodbyes have begun: stop listening for good, but let the farewell play.
+  ending: () => {
+    call.ending = true;
+    clearPartial();
+    setStatus("ending");
+  },
   status: (m) => {
+    if (call.ending) return;
     if (m.value !== "thinking") clearPartial(); // it was only a noise
     setStatus(m.value);
   },
-  partial: (m) => showPartial(m.text),
+  partial: (m) => { if (!call.ending) showPartial(m.text); },
   transcript: (m) => {
     if (m.role === "user") $("provider").textContent = $("latency").textContent = "–"; // new turn
     showMessage(m.role, m.text);
@@ -138,7 +145,7 @@ async function start() {
   c.ws.binaryType = "arraybuffer";
   c.ws.onopen = () => {
     if (call !== c) return;
-    c.audio.startMic((chunk) => { if (c.ws.readyState === WebSocket.OPEN) c.ws.send(chunk); });
+    c.audio.startMic((chunk) => { if (c.ws.readyState === WebSocket.OPEN && !c.ending) c.ws.send(chunk); });
     setStatus("listening");
     if ($("transcript").querySelector(".bubble")) addToChat(element("p", "system", "New conversation"));
     animate(c);
@@ -149,7 +156,12 @@ async function start() {
     const msg = JSON.parse(event.data);
     HANDLERS[msg.type]?.(msg);
   };
-  c.ws.onclose = () => { if (call === c) dropped(); };
+  c.ws.onclose = () => {
+    if (call !== c) return;
+    if (!c.ending) return dropped();
+    // A normal goodbye. Wait for the last words, then switch the mic off.
+    setTimeout(() => { if (call === c) end("ended"); }, c.audio.secondsLeft() * 1000);
+  };
 }
 
 function end(state) {
@@ -161,6 +173,7 @@ function end(state) {
   $("mic-wrap").style.setProperty("--level", 0);
   setStatus(state);
   showButton(false);
+  if (state === "ended") $("hint").textContent = "Tap to start a new call";
 }
 
 function dropped() {

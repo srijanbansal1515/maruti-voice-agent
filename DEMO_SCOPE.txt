@@ -1,7 +1,8 @@
-MARUTI SUZUKI VOICE ASSISTANT: DEMO SCOPE
-=========================================
+MARUTI SUZUKI VOICE ASSISTANT: DEMO SCOPE AND ARCHITECTURE
+==========================================================
 This is an interview demo. It is not affiliated with Maruti Suzuki.
-All dealers, answers and repair steps are SAMPLE data, not official information.
+All dealers, answers and repair steps are SAMPLE data, not official
+information.
 Bookings are saved only in this demo. No real dealer is contacted.
 
 
@@ -13,7 +14,10 @@ Bookings are saved only in this demo. No real dealer is contacted.
   registration number for a service)
 - Troubleshoot common car problems
 - Answer common questions (FAQ)
+- Note a callback request when it cannot help
 - Give a fixed safety warning in an emergency
+- Check that it is saying your name correctly
+- End the call by itself after you say "bye"
 
 
 2. CITIES AND DEALERS (all dealers are invented)
@@ -81,6 +85,16 @@ Each ends in: solved, book a service, or roadside assistance.
 
 6. PLEASE NOTE: THIS IS A DEMO
 ------------------------------
+SHOWN ONLY TO MAKE THE DEMO EASIER TO FOLLOW
+These parts of the screen let you see what happens behind the scenes. A real
+customer would not see them:
+- Agent activity    The tools the assistant uses, and their results
+- Response time     How long it took to start replying
+- Answered by       Which AI service gave the reply
+- Bookings          Recent bookings by everyone, with phone numbers masked
+- Conversation      The written transcript
+- Try saying        Example sentences
+
 SAFETY
 - Do not rely on it in a real emergency. In India, call 112.
 - The roadside assistance number it reads out is a PLACEHOLDER.
@@ -103,5 +117,159 @@ LIMITS
 - It can make mistakes, as any AI can.
 - Reconnecting starts a new conversation.
 - It uses free AI services with usage limits. When busy, it switches to a
-  backup. The last backup cannot book, look up
-  bookings, note callbacks or troubleshoot.
+  backup. The last backup cannot book, look up bookings, note callbacks or
+  troubleshoot.
+
+
+7. ARCHITECTURE MAP
+-------------------
+In short: your voice becomes text, the AI decides what to say or do, and its
+reply becomes voice again.
+
+7.1 The whole system
+
+  +------------------------------------------------------------------+
+  |  YOUR BROWSER (plain HTML, CSS and JavaScript)                   |
+  |                                                                  |
+  |   Microphone         Speaker         Screen panels               |
+  +-------|-----------------^-----------------^----------------------+
+          |                 |                 |
+          | your voice      | its voice       | status, transcript,
+          | (16 kHz)        | (24 kHz)        | tool activity (JSON)
+          |                 |                 |
+  ========|=================|=================|=======================
+          |      ONE WEBSOCKET CONNECTION PER CALL
+  ========|=================|=================|=======================
+          |                 |                 |
+  +-------v-----------------|-----------------|----------------------+
+  |  SERVER (Python, FastAPI, Pipecat)                               |
+  |                                                                  |
+  |   Voice pipeline (7.2) <----> Tools (7.3) <----> Data (7.4)      |
+  |         |                                                        |
+  +---------|--------------------------------------------------------+
+            |
+            v
+     AI services: Groq (speech-to-text and main AI model)
+                  Gemini (backup AI model)
+     Local AI:    Ollama (last backup, on the same computer)
+
+7.2 The voice pipeline: what happens each time you speak
+
+   YOU SPEAK
+      |
+      v
+  [1] SPEECH DETECTOR            Silero VAD, local
+      |   Notices when you start and stop (after 0.6 s of silence).
+      |   If you speak while it is talking, it stops to listen.
+      v
+  [2] SPEECH TO TEXT             Groq, Whisper large-v3-turbo
+      |
+      v
+  [3] CONVERSATION MEMORY        Pipecat
+      |   Adds your words to this call's conversation.
+      v
+  [4] SAFETY CHECK               Our code, no AI
+      |   Danger, such as smoke or brake failure?
+      |      yes --> fixed safety message --------------> go to [9]
+      v   no
+  [5] GOODBYE CHECK              Our code, no AI
+      |   Only saying bye?
+      |      yes --> thank you and goodbye --> go to [9], then END CALL
+      v   no
+  [6] HISTORY TRIMMER            Our code
+      |   Keeps the last 20 turns.
+      v
+  [7] AI MODEL, WITH BACKUPS     Decides what to say, or which tool to use
+      |
+      |     1st  Groq, Qwen 3.8 27B
+      |              | fails, or no reply in 3 s
+      |     2nd  Gemini 3.5 Flash-Lite
+      |              | fails, or no reply in 3 s
+      |     3rd  Ollama, qwen2.5:3b (local)
+      |              | fails, or no reply in 15 s
+      |          Spoken apology
+      |
+      |     A failed service is usually skipped for 60 s.
+      |
+      |<-------> [8] TOOLS (see 7.3), only if needed. The result goes
+      |              back to the AI, which then replies.
+      v
+  [9] TEXT TO SPEECH             Piper, local, Indian English voice
+      |
+      v
+   YOU HEAR THE REPLY            Usually starts in about 1.5 to 3.5 s
+
+7.3 The tools: how the AI gets things done
+
+  The AI cannot touch the data itself. It can only ask for one of these
+  tools, and our code checks every request.
+
+  TOOL                        WHAT IT DOES                   DATA USED
+  --------------------------  -----------------------------  ----------------
+  search_faq                  Finds an answer by meaning     FAQ
+  check_availability          Finds open slots               Dealers, database
+  book_test_drive             Books a test drive             Dealers, database
+  book_service                Books a service                Dealers, database
+  find_booking                Finds an existing booking      Database
+  request_callback            Notes a callback request       Database
+  start_troubleshooting       Picks the right repair guide   Repair guides
+  next_troubleshooting_step   Moves to the next question     Repair guides
+
+7.4 The data
+
+  FAQ              data/faq.md              31 questions and answers
+  Dealers          data/dealers.json        8 dealers, models, services
+  Repair guides    data/troubleshoot.json   8 decision trees
+  Database         data/bookings.db         SQLite, with three tables:
+                                              test_drives
+                                              service_bookings
+                                              callbacks
+
+  How FAQ search works (known as RAG):
+
+   Your question --> turned into numbers --> compared with --> closest
+                     that capture its       all 31 FAQ        answers go
+                     meaning (local         entries           to the AI
+                     bge-small model)
+
+  If nothing is close enough, the AI is told so, instead of guessing.
+
+7.5 Example: booking a test drive
+
+   YOU                    ASSISTANT                 TOOLS AND DATABASE
+    |                         |                             |
+    |-- "Test drive a Swift ->|                             |
+    |    in Pune, Saturday"   |-- check_availability ------>|
+    |                         |<-- open dealers and times --|
+    |<- offers the times -----|                             |
+    |-- picks one, gives ---->|                             |
+    |   name and phone        |                             |
+    |<- reads details back, --|                             |
+    |   "Shall I book it?"    |                             |
+    |-- "Yes" --------------->|-- book_test_drive --------->|
+    |                         |              checks details |
+    |                         |              saves the slot |
+    |                         |<-- booking ID --------------|
+    |<- reads the ID aloud ---|                             |
+    |-- "Thank you, bye" ---->|                             |
+    |<- "Goodbye" ------------|                             |
+                          CALL ENDS
+
+7.6 Safeguards built into the code, rather than left to the AI
+
+  - Safety warning        Fixed wording, checked before the AI runs
+  - No double booking     The database refuses a second booking for a slot
+  - Valid details         Phone, date, dealer and registration are checked
+  - Booking privacy       Two matching details are needed; three failed
+                          attempts per call
+  - Repair advice         The questions come from fixed guides
+  - Ending the call       Detected by our code
+
+7.7 Where your information goes
+
+  STAYS ON THE DEMO COMPUTER         SENT TO OUTSIDE SERVICES
+  ---------------------------------  ---------------------------------
+  Speech detection                   Your voice, to Groq
+  Text to speech                     The conversation and tool results,
+  FAQ search                           to Groq or Gemini
+  The bookings database

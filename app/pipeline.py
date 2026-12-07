@@ -21,6 +21,7 @@ from pipecat.workers.runner import WorkerRunner
 
 from app.agent import make_context, make_llm
 from app.events import ToolEvents, event
+from app.goodbye import GoodbyeGuard, GoodbyeWatcher
 from app.history import HistoryTrimmer
 from app.llm_failover import build_chain
 from app.prompts import GREETING, NOT_HEARD
@@ -36,6 +37,10 @@ async def run_pipeline(websocket: WebSocket, groq_api_key: str) -> None:
     async def send(type: str, **details) -> None:
         """Send a message to the web page."""
         await worker.queue_frame(event(type, **details))
+
+    async def hang_up() -> None:
+        # Not immediate: Pipecat first finishes everything already queued, like the farewell.
+        await worker.stop_when_done()
 
     session = CallSession()  # this caller's own state
     transport = FastAPIWebsocketTransport(
@@ -86,8 +91,10 @@ async def run_pipeline(websocket: WebSocket, groq_api_key: str) -> None:
             stt,
             aggregators.user(),
             SafetyGuard(session),
+            GoodbyeGuard(session, hang_up),
             HistoryTrimmer(),
             llm,
+            GoodbyeWatcher(session, hang_up),
             ToolEvents(),
             tts,
             UIProcessor(),

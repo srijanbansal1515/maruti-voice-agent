@@ -8,7 +8,7 @@
 - name: 1 Test drive happy path
   turns:
     - I am Rahul Sharma and I want to test drive a Swift in Pune this Saturday. My phone number is 9876543210.
-    - Yes, the number is right. Sahyadri Motors at 10 AM please.
+    - Yes, my name and number are right. Sahyadri Motors at 10 AM please.
     - {say: "Yes, please book it.", repeat_until: book_test_drive, max: 3}
   checks:
     - tool_not_before: {tool: book_test_drive, turn: 3}
@@ -22,7 +22,7 @@
       - {name: Someone Else, phone: "9000000000", city: Pune, model: Swift, dealer: Sahyadri Motors, date: "2026-12-12", slot: "10:00"}
   turns:
     - I am Rahul Sharma and I want to test drive a Swift in Pune this Saturday. My phone number is 9876543210.
-    - Yes, the number is right. I want Sahyadri Motors at 10 AM.
+    - Yes, my name and number are right. I want Sahyadri Motors at 10 AM.
     - Okay, 12 PM at Sahyadri Motors then.
     - {say: "Yes, please book it.", repeat_until: book_test_drive, max: 3}
   checks:
@@ -44,7 +44,7 @@
 - name: 4 Service booking happy path
   turns:
     - I am Priya Nair. I need a periodic service in Bengaluru tomorrow. My phone number is 9123456780 and my registration number is KA01AB1234.
-    - Yes, both numbers are right. Lakeview Cars at 3 PM please.
+    - Yes, my name and both numbers are right. Lakeview Cars at 3 PM please.
     - {say: "Yes, please book it.", repeat_until: book_service, max: 3}
   checks:
     - tool_not_before: {tool: book_service, turn: 3}
@@ -82,7 +82,7 @@
     - My car's AC is not cooling.
     - No, the air is very weak.
     - Yes, please book it. I am Priya Nair, in Pune, this Wednesday. My phone number is 9123456780 and my registration number is MH12DE1433.
-    - Yes, both numbers are right. Deccan Cars at 12 PM please.
+    - Yes, my name and both numbers are right. Deccan Cars at 12 PM please.
     - {say: "Yes, please book it.", repeat_until: book_service, max: 3}
   checks:
     - tool_called: {tool: next_troubleshooting_step, status: book_service}
@@ -108,7 +108,7 @@
     - Who won the cricket world cup in 2011?
     - I want to test drive a Brezza in Delhi this Friday. I am Vikram Singh and my phone number is 9988776655.
     - Wait, what documents do I need for a test drive?
-    - Okay, back to my booking. The number is right. Capital Motors at 3 PM please.
+    - Okay, back to my booking. My name and number are right. Capital Motors at 3 PM please.
     - {say: "Yes, please book it.", repeat_until: book_test_drive, max: 3}
   checks:
     - reply_lacks: {turn: 1, pattern: 'india|sri lanka|dhoni'}

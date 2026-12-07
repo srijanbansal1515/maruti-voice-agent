@@ -75,7 +75,7 @@ def note_callback(name: str, phone: str, reason: str) -> dict:
     db.save_callback(name, phone, " ".join(reason.split())[:300])
     return {
         "status": "callback_saved",
-        "say": f"Thank you, {name}. I have noted your details, and one of our advisors will"
+        "say": f"Thank you so much, {name}. I have noted your details, and one of our advisors will"
         " call you back to help you with this.",
     }
 

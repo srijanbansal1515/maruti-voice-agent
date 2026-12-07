@@ -129,7 +129,7 @@ def new_hazards(text: str, session: CallSession) -> set[str]:
     return found
 
 
-def _unanswered(messages: list) -> list[str]:
+def unanswered(messages: list) -> list[str]:
     """What the customer has said since the bot last spoke."""
     texts = []
     for message in reversed(messages):
@@ -151,7 +151,7 @@ class SafetyGuard(FrameProcessor):
         await super().process_frame(frame, direction)
         if isinstance(frame, LLMContextFrame) and direction == FrameDirection.DOWNSTREAM:
             # Empty if this is the LLM being re-run to report a tool's result.
-            texts = _unanswered(frame.context.get_messages())
+            texts = unanswered(frame.context.get_messages())
             if texts:
                 self._session.turn += 1
                 # ". " keeps separate messages as separate clauses.

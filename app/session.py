@@ -11,6 +11,9 @@ class CallSession:
 
     lookup_failures: int = 0  # failed attempts to find a booking
 
+    customer_said_bye: bool = False  # in their latest message
+    ended: bool = False  # goodbyes are done, and we are hanging up
+
     # Where we are in troubleshooting. tree is None when it isn't running.
     tree: str | None = None
     node: str | None = None

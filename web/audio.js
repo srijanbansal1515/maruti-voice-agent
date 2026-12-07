@@ -62,6 +62,11 @@ export class CallAudio {
     this.nextTime = 0;
   }
 
+  // How much queued speech is still to play.
+  secondsLeft() {
+    return Math.max(0, this.nextTime - this.context.currentTime);
+  }
+
   // How loud it is right now, from 0 to 1.
   level() {
     this.meter.getByteTimeDomainData(this.samples);
