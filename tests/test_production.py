@@ -34,8 +34,11 @@ def test_piper_is_not_loaded_in_production():
     assert in_new_python(code).strip() == "EdgeTTSService False"
 
 
-@pytest.mark.parametrize("chain", ["groq,gemini,ollama", "", "ollama,groq,gemini"])
-def test_no_local_llm_in_production(monkeypatch, chain):
+@pytest.mark.parametrize(
+    "chain, expected",
+    [("", ["gemini", "groq"]), ("ollama,groq,gemini", ["groq", "gemini"])],
+)
+def test_no_local_llm_in_production(monkeypatch, chain, expected):
     async def reachable(_provider):
         return True
 
@@ -45,7 +48,7 @@ def test_no_local_llm_in_production(monkeypatch, chain):
     monkeypatch.setenv("GEMINI_API_KEY", "x")
     monkeypatch.setenv("LLM_CHAIN", chain)
     monkeypatch.delenv("FORCE_PROVIDER", raising=False)
-    assert [p.name for p in asyncio.run(llm_failover.build_chain())] == ["groq", "gemini"]
+    assert [p.name for p in asyncio.run(llm_failover.build_chain())] == expected
 
 
 def test_health_answers_while_loading_and_reports_a_failed_load(monkeypatch):

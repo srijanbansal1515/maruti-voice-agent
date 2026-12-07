@@ -270,7 +270,7 @@ def table(results: list[dict]) -> str:
 
 def report(results: list[dict], provider: str) -> str:
     passed = sum(r["verdict"] == "PASS" for r in results)
-    model = "production chain (Groq, then Gemini)"
+    model = "production chain (Gemini, then Groq)"
     if provider in PROVIDERS:
         model = f"{provider} ({PROVIDERS[provider].model})"
     calls = sum(t.llm_calls for r in results for t in r["turns"])

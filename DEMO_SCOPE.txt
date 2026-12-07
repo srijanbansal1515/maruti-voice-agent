@@ -108,8 +108,8 @@ NOT CONNECTED TO ANYTHING REAL
 PRIVACY
 - Please use a made-up name and phone number.
 - There is no login. Details are stored and logged without encryption.
-- What you say is sent to outside AI services (Groq, and Google Gemini
-  as a backup).
+- What you say is sent to outside AI services (Groq and Google
+  Gemini).
 - Online version only: replies, including names and phone numbers read
   back, are also sent to Microsoft to be spoken.
 
@@ -152,8 +152,8 @@ reply becomes voice again.
   +---------|--------------------------------------------------------+
             |
             v
-     AI services: Groq (speech-to-text and main AI model)
-                  Gemini (backup AI model)
+     AI services: Gemini (main AI model)
+                  Groq (speech-to-text and backup AI model)
      Local AI:    Ollama (last backup, on the same computer)
 
 7.2 The voice pipeline: what happens each time you speak
@@ -184,9 +184,9 @@ reply becomes voice again.
       v
   [7] AI MODEL, WITH BACKUPS     Decides what to say, or which tool to use
       |
-      |     1st  Groq, Qwen 3.8 27B
+      |     1st  Gemini 3.5 Flash-Lite
       |              | fails, or no reply in 3 s
-      |     2nd  Gemini 3.5 Flash-Lite
+      |     2nd  Groq, Qwen 3.8 27B
       |              | fails, or no reply in 3 s
       |     3rd  Ollama, qwen2.5:3b (local)
       |              | fails, or no reply in 15 s
@@ -275,7 +275,7 @@ reply becomes voice again.
   ---------------------------------  ---------------------------------
   Speech detection                   Your voice, to Groq
   Text to speech *                   The conversation and tool results,
-  FAQ search                           to Groq or Gemini
+  FAQ search                           to Gemini or Groq
   The bookings database
 
   * In the online version, replies are sent to Microsoft to be spoken.

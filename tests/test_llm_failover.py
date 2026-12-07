@@ -249,8 +249,8 @@ def test_interruption_does_not_trip_breaker():
 @pytest.mark.parametrize(
     "env, ollama_up, expected",
     [
-        ({}, True, ["groq", "gemini", "ollama"]),
-        ({}, False, ["groq", "gemini"]),
+        ({}, True, ["gemini", "groq", "ollama"]),
+        ({}, False, ["gemini", "groq"]),
         ({"GEMINI_API_KEY": ""}, True, ["groq", "ollama"]),
         ({"LLM_CHAIN": " Ollama, groq,typo"}, True, ["ollama", "groq"]),
         ({"FORCE_PROVIDER": "gemini"}, True, ["gemini"]),

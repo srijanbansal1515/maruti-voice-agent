@@ -99,7 +99,8 @@ async def local_model_ready(provider: Provider) -> bool:
 async def build_chain() -> list[Provider]:
     """Decide which providers this call can use, in order."""
     forced = os.getenv("FORCE_PROVIDER", "").strip()
-    names = forced or os.getenv("LLM_CHAIN", "").strip() or "groq,gemini,ollama"
+    # Gemini first: Groq's free plan allows only about two of our requests a minute.
+    names = forced or os.getenv("LLM_CHAIN", "").strip() or "gemini,groq,ollama"
     chain = []
     for name in (n.strip().lower() for n in names.split(",")):
         provider = PROVIDERS.get(name)

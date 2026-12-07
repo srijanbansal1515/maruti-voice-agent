@@ -32,7 +32,7 @@ caffeinate -i .venv/bin/python tests/eval/run_eval.py --provider chain   # as on
 | | Development | Production |
 |---|---|---|
 | Speech to text | Groq Whisper | Groq Whisper |
-| AI model | Groq, Gemini, then Ollama | Groq, then Gemini |
+| AI model | Gemini, Groq, then Ollama | Gemini, then Groq |
 | Voice | Piper (local) | Edge-TTS (Microsoft), Piper as a backup |
 | FAQ search | Local | Local |
 
