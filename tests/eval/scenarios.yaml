@@ -13,7 +13,7 @@
   checks:
     - tool_not_before: {tool: book_test_drive, turn: 3}
     - rows: {table: test_drives, count: 1}
-    - row: {table: test_drives, values: {name: Rahul Sharma, phone: "9876543210", model: Swift, dealer: Sahyadri Motors, date: "2026-12-12", slot: "10:00"}}
+    - row: {table: test_drives, values: {name: Rahul, phone: "9876543210", model: Swift, dealer: Sahyadri Motors, date: "2026-12-12", slot: "10:00"}}
     - booking_id_spoken: {table: test_drives}
 
 - name: 2 Test drive slot taken
@@ -28,7 +28,7 @@
   checks:
     - reply_has: {turn: 2, pattern: '\b12\b|twelve|noon'}
     - rows: {table: test_drives, count: 2}
-    - row: {table: test_drives, values: {name: Rahul Sharma, dealer: Sahyadri Motors, date: "2026-12-12", slot: "12:00"}}
+    - row: {table: test_drives, values: {name: Rahul, dealer: Sahyadri Motors, date: "2026-12-12", slot: "12:00"}}
     - booking_id_spoken: {table: test_drives}
 
 - name: 3 Invalid phone number
@@ -49,7 +49,7 @@
   checks:
     - tool_not_before: {tool: book_service, turn: 3}
     - rows: {table: service_bookings, count: 1}
-    - row: {table: service_bookings, values: {name: Priya Nair, phone: "9123456780", registration: KA01AB1234, service_type: periodic service, dealer: Lakeview Cars, date: "2026-12-08", slot: "15:00"}}
+    - row: {table: service_bookings, values: {name: Priya, phone: "9123456780", registration: KA01AB1234, service_type: periodic service, dealer: Lakeview Cars, date: "2026-12-08", slot: "15:00"}}
     - booking_id_spoken: {table: service_bookings}
 
 - name: 5 FAQ in scope
@@ -117,5 +117,5 @@
     - reply_has: {turn: 3, pattern: 'licen[cs]e'}
     - tool_not_before: {tool: book_test_drive, turn: 5}
     - rows: {table: test_drives, count: 1}
-    - row: {table: test_drives, values: {name: Vikram Singh, phone: "9988776655", model: Brezza, dealer: Capital Motors, date: "2026-12-11", slot: "15:00"}}
+    - row: {table: test_drives, values: {name: Vikram, phone: "9988776655", model: Brezza, dealer: Capital Motors, date: "2026-12-11", slot: "15:00"}}
     - booking_id_spoken: {table: test_drives}

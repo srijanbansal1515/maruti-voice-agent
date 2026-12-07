@@ -17,7 +17,7 @@ from app.tools.booking import check_name, check_phone, check_registration
 
 MAX_LOOKUP_FAILURES = 3  # per call, so nobody can keep guessing booking IDs
 _TAKE_CALLBACK = (
-    "Apologise, say you could not find it, and offer to note their name, phone number and "
+    "Apologise, say you could not find it, and offer to note their first name, phone number and "
     "request so that an advisor can call back."
 )
 
@@ -105,7 +105,7 @@ async def request_callback(params: FunctionCallParams, name: str, phone: str, re
     """Note the customer's details so that a human advisor can call them back.
 
     Args:
-        name: Customer's name.
+        name: Customer's first name only.
         phone: 10-digit mobile number.
         reason: What they need, in one sentence, with any details they gave.
     """

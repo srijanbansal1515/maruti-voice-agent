@@ -231,7 +231,7 @@ async def book_test_drive(
     """Book a test drive. Call only after the customer said yes to a summary of all details.
 
     Args:
-        name: Customer's name.
+        name: Customer's first name only.
         phone: 10-digit mobile number.
         city: City.
         model: Car model.
@@ -260,7 +260,7 @@ async def book_service(
     """Book a vehicle service. Call only after the customer said yes to a summary of all details.
 
     Args:
-        name: Customer's name.
+        name: Customer's first name only.
         phone: 10-digit mobile number.
         registration_number: Vehicle registration, such as KA01AB1234.
         city: City.

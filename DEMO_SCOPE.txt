@@ -16,7 +16,7 @@ Bookings are saved only in this demo. No real dealer is contacted.
 - Answer common questions (FAQ)
 - Note a callback request when it cannot help
 - Give a fixed safety warning in an emergency
-- Check that it is saying your name correctly
+- Ask for your first name only, and check that it is saying it correctly
 - End the call by itself after you say "bye"
 
 
