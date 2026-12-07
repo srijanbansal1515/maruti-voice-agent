@@ -30,6 +30,14 @@ _SCHEMA = f"""
 CREATE TABLE IF NOT EXISTS test_drives ({_COMMON}, model TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS service_bookings
     ({_COMMON}, registration TEXT NOT NULL, service_type TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS callbacks (
+    id INTEGER PRIMARY KEY,
+    created_at TEXT NOT NULL,
+    name TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending'
+);
 CREATE UNIQUE INDEX IF NOT EXISTS one_test_drive_per_slot
     ON test_drives (dealer, date, slot) WHERE status = 'confirmed';
 CREATE UNIQUE INDEX IF NOT EXISTS one_service_per_slot
@@ -101,3 +109,35 @@ def recent_bookings(limit: int = 10) -> list[dict]:
             (limit,),
         )
         return [{k: row[k] for k in row.keys() if k != "id"} for row in rows]
+
+
+def find_bookings(phone: str, booking_id: str = "", registration: str = "") -> list[dict]:
+    """Bookings matching the phone number AND the booking ID or registration. At most 3."""
+    common = "city, dealer, date, slot, status"
+    if booking_id:
+        sql = (
+            f"SELECT 'test_drive' AS kind, {common}, model AS item FROM test_drives"
+            " WHERE phone = :phone AND booking_id = :booking_id"
+            f" UNION ALL SELECT 'service', {common}, service_type FROM service_bookings"
+            " WHERE phone = :phone AND booking_id = :booking_id"
+        )
+    else:
+        sql = (
+            f"SELECT 'service' AS kind, {common}, service_type AS item FROM service_bookings"
+            " WHERE phone = :phone AND registration = :registration ORDER BY date DESC LIMIT 3"
+        )
+    values = {"phone": phone, "booking_id": booking_id, "registration": registration}
+    with closing(_connect()) as db:
+        return [dict(row) for row in db.execute(sql, values)]
+
+
+def save_callback(name: str, phone: str, reason: str) -> None:
+    """Note a callback request. The same request twice is saved once."""
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    with closing(_connect()) as db, db:
+        db.execute(
+            "INSERT INTO callbacks (created_at, name, phone, reason) SELECT ?, ?, ?, ?"
+            " WHERE NOT EXISTS (SELECT 1 FROM callbacks WHERE phone = ? AND reason = ?"
+            " AND status = 'pending')",
+            (now, name, phone, reason, phone, reason),
+        )

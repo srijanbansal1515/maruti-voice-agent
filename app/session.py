@@ -9,6 +9,8 @@ class CallSession:
     turn: int = 0  # how many messages the customer has sent
     hazards: set[str] = field(default_factory=set)  # dangers mentioned so far
 
+    lookup_failures: int = 0  # failed attempts to find a booking
+
     # Where we are in troubleshooting. tree is None when it isn't running.
     tree: str | None = None
     node: str | None = None

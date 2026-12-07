@@ -42,13 +42,16 @@ def summarise_result(result) -> dict:
     status = str(result.get("status", "done"))
     if "booking_id" in result:
         summary = f"Booking {result['booking_id']}: {result['date']}, {result['time']}"
+    elif status == "booking_found":
+        summary = f"{len(result['bookings'])} booking(s) matched"
     elif status == "found":
         summary = result["results"][0]["question"]
     elif "dealers" in result:
         summary = f"{len(result['dealers'])} dealers open on {result['date']}"
     else:
         summary = result.get("say") or result.get("message") or result.get("next") or "No match"
-    good = {"ok", "found", "booked", "already_booked", "question", "resolved", "book_service"}
+    good = {"ok", "found", "booked", "already_booked", "question", "resolved", "book_service",
+            "booking_found", "callback_saved"}  # fmt: skip
     return {"status": status, "ok": status in good, "summary": summary}
 
 

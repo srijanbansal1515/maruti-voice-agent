@@ -9,6 +9,8 @@ Bookings are saved only in this demo. No real dealer is contacted.
 -----------------
 - Book a test drive
 - Book a vehicle service
+- Check an existing booking (phone number plus booking ID, or plus
+  registration number for a service)
 - Troubleshoot common car problems
 - Answer common questions (FAQ)
 - Give a fixed safety warning in an emergency
@@ -85,7 +87,8 @@ SAFETY
 - It spots danger by matching words, so it can miss unusual phrasing.
 
 NOT CONNECTED TO ANYTHING REAL
-- "A human advisor will call you back" is only words. Nobody will call.
+- If it cannot help, it can note your name, number and request for an
+  advisor. This is only saved in the demo: NOBODY WILL ACTUALLY CALL.
 - No SMS or email confirmation is sent.
 
 PRIVACY
@@ -100,4 +103,5 @@ LIMITS
 - It can make mistakes, as any AI can.
 - Reconnecting starts a new conversation.
 - It uses free AI services with usage limits. When busy, it switches to a
-  backup. The last backup cannot book or troubleshoot.
+  backup. The last backup cannot book, look up
+  bookings, note callbacks or troubleshoot.

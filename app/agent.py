@@ -9,13 +9,16 @@ from app.llm_failover import FailoverLLMService, Provider
 from app.prompts import build_system_prompt
 from app.tools.booking import BOOKING_TOOLS
 from app.tools.faq import lookup_async, search_faq
+from app.tools.support import SUPPORT_TOOLS
 from app.tools.troubleshoot import TROUBLESHOOTING_TOOLS
 
 
 def make_context() -> LLMContext:
     """A new, empty conversation."""
     # Listing a tool here both tells the LLM about it and lets Pipecat run it.
-    return LLMContext(tools=[search_faq, *BOOKING_TOOLS, *TROUBLESHOOTING_TOOLS])
+    return LLMContext(
+        tools=[search_faq, *BOOKING_TOOLS, *TROUBLESHOOTING_TOOLS, *SUPPORT_TOOLS]
+    )
 
 
 def make_llm(
