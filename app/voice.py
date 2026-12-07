@@ -1,4 +1,4 @@
-"""Downloads the Piper voice into models/ the first time the server starts."""
+"""The Piper voice: downloads it the first time, and loads it only once."""
 
 import os
 from functools import lru_cache
@@ -7,7 +7,7 @@ from pathlib import Path
 import certifi
 import onnxruntime
 from loguru import logger
-from pipecat.services.piper.tts import PiperVoice
+from pipecat.services.piper.tts import PiperVoice, SynthesisConfig  # noqa: F401
 from piper.download_voices import download_voice
 
 # Labelled "US", but it contains 18 English speakers with different accents. Number 3 ("ksp")
@@ -43,9 +43,9 @@ def _load_once(model_path: Path, use_cuda: bool = False) -> PiperVoice:
 PiperVoice.load = staticmethod(_load_once)
 
 
-def load_voice() -> None:
-    """Load the voice now, so the first caller doesn't have to wait."""
-    PiperVoice.load(MODELS_DIR / f"{VOICE}.onnx", use_cuda=False)  # as Pipecat calls it
+def load_voice() -> PiperVoice:
+    """The voice, loading it if this is the first time."""
+    return PiperVoice.load(MODELS_DIR / f"{VOICE}.onnx", use_cuda=False)  # as Pipecat calls it
 
 
 def ensure_voice() -> None:

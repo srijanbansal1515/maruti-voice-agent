@@ -15,13 +15,14 @@ from pipecat.processors.aggregators.llm_response_universal import (
 )
 from pipecat.processors.audio.vad_processor import VADProcessor
 from pipecat.services.groq.stt import GroqSTTService
-from pipecat.services.piper.tts import PiperTTSService
+from pipecat.services.tts_service import TTSService
 from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
 from pipecat.turns.user_stop import SpeechTimeoutUserTurnStopStrategy
 from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
 
 from app.agent import make_context, make_llm
+from app.config import production
 from app.events import ToolEvents, event
 from app.goodbye import GoodbyeGuard, GoodbyeWatcher
 from app.history import HistoryTrimmer
@@ -33,7 +34,22 @@ from app.serializer import MIC_RATE, SPEAKER_RATE, BrowserSerializer
 from app.session import CallSession
 from app.timing import TimingObserver
 from app.ui import UIProcessor
-from app.voice import MODELS_DIR, SPEAKER_ID, VOICE
+
+
+def make_tts() -> TTSService:
+    """The voice. Each import is here because we only want to load the one we use."""
+    if production():
+        from app.edge_voice import EdgeTTSService
+
+        return EdgeTTSService()
+    from pipecat.services.piper.tts import PiperTTSService
+
+    from app.voice import MODELS_DIR, SPEAKER_ID, VOICE
+
+    return PiperTTSService(
+        download_dir=MODELS_DIR,
+        settings=PiperTTSService.Settings(voice=VOICE, speaker_id=SPEAKER_ID),
+    )
 
 
 async def run_pipeline(websocket: WebSocket, groq_api_key: str) -> None:
@@ -64,10 +80,7 @@ async def run_pipeline(websocket: WebSocket, groq_api_key: str) -> None:
         await build_chain(),
         on_provider=lambda name, model: send("provider", name=name, model=model),
     )
-    tts = PiperTTSService(
-        download_dir=MODELS_DIR,
-        settings=PiperTTSService.Settings(voice=VOICE, speaker_id=SPEAKER_ID),
-    )
+    tts = make_tts()
 
     # The aggregators write both sides of the conversation into `context`.
     # The user one also handles barge-in: when VAD hears speech, it interrupts the bot.

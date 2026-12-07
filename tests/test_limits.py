@@ -105,11 +105,14 @@ def test_other_websites_are_blocked(origin, ok):
 
 @pytest.fixture
 def client(monkeypatch):
+    async def get_agent():
+        return fake_pipeline
+
     async def fake_pipeline(websocket, _key):
         await websocket.send_json({"type": "connected"})
         await websocket.receive_text()
 
-    monkeypatch.setattr(main, "run_pipeline", fake_pipeline)
+    monkeypatch.setattr(main, "get_agent", get_agent)
     monkeypatch.setattr(main, "LIMITER", CallLimiter())
     monkeypatch.setenv("GROQ_API_KEY", "x")
     return TestClient(main.app)
@@ -118,9 +121,12 @@ def client(monkeypatch):
 def test_third_call_is_refused_and_a_finished_call_frees_its_place(client):
     for _ in range(2):
         with client.websocket_connect("/ws") as one, client.websocket_connect("/ws") as two:
-            assert one.receive_json() == two.receive_json() == {"type": "connected"}
+            for ws in (one, two):
+                types = [ws.receive_json()["type"] for _ in range(3)]
+                assert types == ["waking", "ready", "connected"]
             with client.websocket_connect("/ws") as three:
-                assert "busy" in three.receive_json()["text"]
+                refusal = three.receive_json()
+                assert refusal["type"] == "busy" and "busy" in refusal["text"]
             one.send_text("bye")
             two.send_text("bye")
 

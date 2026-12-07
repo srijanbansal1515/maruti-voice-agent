@@ -2,6 +2,7 @@
 
     .venv/bin/python tests/eval/run_eval.py                    # all 10, on Groq
     .venv/bin/python tests/eval/run_eval.py --provider gemini
+    .venv/bin/python tests/eval/run_eval.py --provider chain   # as in production
     .venv/bin/python tests/eval/run_eval.py --only 5,9         # just these scenarios
 
 It is the live pipeline with the audio parts (VAD, Whisper, Piper) taken out.
@@ -44,7 +45,7 @@ from pipecat.workers.runner import WorkerRunner
 from app import catalog, db
 from app.agent import make_context, make_llm
 from app.history import HistoryTrimmer
-from app.llm_failover import PROVIDERS, CircuitBreaker, FailoverLLMService
+from app.llm_failover import PROVIDERS, CircuitBreaker, FailoverLLMService, build_chain
 from app.prompts import ALL_FAILED, GREETING
 from app.safety import SafetyGuard
 from app.session import CallSession
@@ -62,7 +63,8 @@ class EvalLLM(FailoverLLMService):
     """The live LLM service, plus a pause between calls and one retry on a 429 (too many
     requests). Waiting is added up, so that it can be left out of the reply times."""
 
-    delay = 0.0
+    delay: float | None = None  # None = each provider's usual delay
+    chain_mode = False  # failing over instead of retrying, like the live app
     last_call = float("-inf")  # shared by all scenarios, as they share one rate limit
     waited = 0.0
     calls = 0
@@ -74,7 +76,8 @@ class EvalLLM(FailoverLLMService):
 
     async def _stream(self, provider, params):
         for attempt in (1, 2):
-            await self._wait(EvalLLM.last_call + EvalLLM.delay - time.monotonic())
+            delay = DELAYS[provider.name] if EvalLLM.delay is None else EvalLLM.delay
+            await self._wait(EvalLLM.last_call + delay - time.monotonic())
             EvalLLM.last_call = time.monotonic()
             self.calls += 1
             started = False
@@ -85,7 +88,7 @@ class EvalLLM(FailoverLLMService):
                 return
             except RateLimitError as e:
                 pause = float(e.response.headers.get("retry-after", 20)) + 1
-                if attempt == 2 or started or pause > 90:  # over 90: probably the daily limit
+                if EvalLLM.chain_mode or attempt == 2 or started or pause > 90:  # over 90: probably the daily limit
                     raise
                 logger.warning(f"[EVAL] rate limited, retrying once in {pause:.0f}s")
                 await self._wait(pause)
@@ -163,10 +166,11 @@ async def talk(scenario: dict, provider: str, turns: list[Turn]) -> Run:
         output.turn.providers.append(name)
 
     llm = make_llm(
-        [PROVIDERS[provider]],
+        await build_chain() if EvalLLM.chain_mode else [PROVIDERS[provider]],
         llm_class=EvalLLM,
         on_provider=on_provider,
-        breaker=CircuitBreaker(cooldown=0),  # one bad call shouldn't fail the next scenario
+        # One bad call shouldn't fail the next. A chain has a backup, so it waits as usual.
+        breaker=CircuitBreaker() if EvalLLM.chain_mode else CircuitBreaker(cooldown=0),
     )
     session = CallSession()
     aggregators = LLMContextAggregatorPair(make_context())
@@ -266,10 +270,13 @@ def table(results: list[dict]) -> str:
 
 def report(results: list[dict], provider: str) -> str:
     passed = sum(r["verdict"] == "PASS" for r in results)
+    model = "production chain (Groq, then Gemini)"
+    if provider in PROVIDERS:
+        model = f"{provider} ({PROVIDERS[provider].model})"
     calls = sum(t.llm_calls for r in results for t in r["turns"])
     parts = [
         "# Evaluation results",
-        f"{datetime.now():%d %B %Y, %H:%M}. Provider: {provider} ({PROVIDERS[provider].model})."
+        f"{datetime.now():%d %B %Y, %H:%M}. Provider: {model}."
         f" **{passed} of {len(results)} passed**, using {calls} LLM calls.",
         "Reply time is from the typed message to the complete text reply. It includes tools,"
         " but not speech or rate-limit waiting.",
@@ -291,18 +298,21 @@ def report(results: list[dict], provider: str) -> str:
 
 async def main() -> int:
     parser = argparse.ArgumentParser(description="Evaluate the agent with typed conversations.")
-    parser.add_argument("--provider", choices=list(PROVIDERS), default="groq")
+    parser.add_argument("--provider", choices=[*PROVIDERS, "chain"], default="groq")
     parser.add_argument("--delay", type=float, help="seconds between LLM calls")
     parser.add_argument("--only", help="scenario numbers, e.g. 5,9 (results aren't saved)")
     args = parser.parse_args()
 
     load_dotenv(ROOT / ".env")
-    key = PROVIDERS[args.provider].key_env
+    EvalLLM.chain_mode = args.provider == "chain"
+    if EvalLLM.chain_mode:
+        os.environ["APP_ENV"] = "production"
+    key = "GROQ_API_KEY" if EvalLLM.chain_mode else PROVIDERS[args.provider].key_env
     if key and not os.getenv(key):
         parser.error(f"{key} is not set in .env")
     logger.remove()
     logger.add(sys.stderr, level="WARNING", format="    {message}")
-    EvalLLM.delay = DELAYS[args.provider] if args.delay is None else args.delay
+    EvalLLM.delay = args.delay
     catalog.today = lambda: EVAL_TODAY
 
     scenarios = yaml.safe_load((HERE / "scenarios.yaml").read_text(encoding="utf-8"))

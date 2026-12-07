@@ -13,6 +13,7 @@ from openai.types.chat import ChatCompletionChunk
 from pipecat.processors.aggregators.llm_context import LLMContext
 from pipecat.services.openai.llm import OpenAILLMService
 
+from app.config import production
 from app.prompts import ALL_FAILED, NO_BOOKINGS, NOTHING_FOUND, SAY_AGAIN
 
 COOLDOWN_SECS = 60
@@ -104,6 +105,8 @@ async def build_chain() -> list[Provider]:
         provider = PROVIDERS.get(name)
         if provider is None:
             logger.warning(f"[LLM] unknown provider {name!r} ignored")
+        elif production() and not provider.key_env:
+            logger.info(f"[LLM] {name} skipped: no local models in production")
         elif provider.key_env and not os.getenv(provider.key_env):
             logger.warning(f"[LLM] {name} skipped: {provider.key_env} is not set")
         elif not provider.key_env and not await local_model_ready(provider):

@@ -110,6 +110,8 @@ PRIVACY
 - There is no login. Details are stored and logged without encryption.
 - What you say is sent to outside AI services (Groq, and Google Gemini
   as a backup).
+- Online version only: replies, including names and phone numbers read
+  back, are also sent to Microsoft to be spoken.
 
 LIMITS
 - English only.
@@ -196,6 +198,7 @@ reply becomes voice again.
       |              back to the AI, which then replies.
       v
   [9] TEXT TO SPEECH             Piper, local, Indian English voice
+                                 (online version: Microsoft Edge)
       |
       v
    YOU HEAR THE REPLY            Usually starts in about 1.5 to 3.5 s
@@ -271,6 +274,8 @@ reply becomes voice again.
   STAYS ON THE DEMO COMPUTER         SENT TO OUTSIDE SERVICES
   ---------------------------------  ---------------------------------
   Speech detection                   Your voice, to Groq
-  Text to speech                     The conversation and tool results,
+  Text to speech *                   The conversation and tool results,
   FAQ search                           to Groq or Gemini
   The bookings database
+
+  * In the online version, replies are sent to Microsoft to be spoken.

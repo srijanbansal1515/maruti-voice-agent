@@ -28,10 +28,12 @@ export class CallAudio {
     });
     if (this.closed) return stream.getTracks().forEach((t) => t.stop()); // stopped meanwhile
     this.stream = stream;
-    await this.context.audioWorklet.addModule("/static/mic-worklet.js");
   }
 
-  startMic(onChunk) {
+  async startMic(onChunk) {
+    // Not in openMic: this comes from the server, which may have been asleep then.
+    await this.context.audioWorklet.addModule("/static/mic-worklet.js");
+    if (this.closed) return;
     const mic = this.context.createMediaStreamSource(this.stream);
     const worklet = new AudioWorkletNode(this.context, "mic");
     worklet.port.onmessage = (e) => onChunk(e.data);

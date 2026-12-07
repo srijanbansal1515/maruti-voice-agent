@@ -6,6 +6,7 @@ const STATUS = {
   stopped: "Not connected", ending: "Ending call", ended: "Call ended", connecting: "Connecting", disconnected: "Disconnected",
   listening: "Listening", thinking: "Thinking", speaking: "Speaking",
 };
+const RETRY_MS = 2000, GIVE_UP_MS = 180000;
 let call = null; // the current call: { audio, ws }
 
 // ---- Small helpers ----
@@ -22,9 +23,10 @@ function setStatus(state) {
   $("status").textContent = STATUS[state] || state;
 }
 
-function notice(text, canReconnect = false) {
+function notice(text, button = "") {
   $("notice-text").textContent = text;
-  $("reconnect").hidden = !canReconnect;
+  $("reconnect").textContent = button;
+  $("reconnect").hidden = !button;
   $("notice").hidden = !text;
 }
 
@@ -96,6 +98,9 @@ async function loadBookings() {
 // ---- Messages from the server ----
 
 const HANDLERS = {
+  waking: () => {}, // accepted, but still loading
+  ready: () => begin(call),
+  busy: (m) => { end("stopped"); notice(m.text, "Try again"); },
   interrupt: () => call.audio.stopPlayback(),
   // The goodbyes have begun: stop listening for good, but let the farewell play.
   ending: () => {
@@ -141,15 +146,16 @@ async function start() {
   }
   if (call !== c) return; // the user pressed stop while we waited
 
+  c.giveUpAt = Date.now() + GIVE_UP_MS;
+  c.slow = setTimeout(() => notice("Waking up the server, this can take up to a minute."), 2000);
+  connect(c);
+}
+
+// A sleeping server refuses connections until it's awake, so keep trying.
+function connect(c) {
+  if (call !== c) return;
   c.ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
   c.ws.binaryType = "arraybuffer";
-  c.ws.onopen = () => {
-    if (call !== c) return;
-    c.audio.startMic((chunk) => { if (c.ws.readyState === WebSocket.OPEN && !c.ending) c.ws.send(chunk); });
-    setStatus("listening");
-    if ($("transcript").querySelector(".bubble")) addToChat(element("p", "system", "New conversation"));
-    animate(c);
-  };
   c.ws.onmessage = (event) => {
     if (call !== c) return;
     if (event.data instanceof ArrayBuffer) return c.audio.play(event.data);
@@ -158,15 +164,33 @@ async function start() {
   };
   c.ws.onclose = () => {
     if (call !== c) return;
+    if (!c.ready && !c.lastError) {
+      if (Date.now() < c.giveUpAt) return setTimeout(() => connect(c), RETRY_MS);
+      c.lastError = "The server is not responding.";
+    }
     if (!c.ending) return dropped();
     // A normal goodbye. Wait for the last words, then switch the mic off.
     setTimeout(() => { if (call === c) end("ended"); }, c.audio.secondsLeft() * 1000);
   };
 }
 
+// The server is ready for us to talk.
+function begin(c) {
+  c.ready = true;
+  clearTimeout(c.slow);
+  notice("");
+  c.audio.startMic((chunk) => { if (c.ws.readyState === WebSocket.OPEN && !c.ending) c.ws.send(chunk); })
+    .catch((error) => { if (call === c) { end("stopped"); notice(micProblem(error)); } });
+  setStatus("listening");
+  if ($("transcript").querySelector(".bubble")) addToChat(element("p", "system", "New conversation"));
+  animate(c);
+}
+
 function end(state) {
   const c = call;
   call = null; // first, so that closing the socket isn't mistaken for a drop
+  clearTimeout(c?.slow);
+  if (c && !c.ready) notice(""); // remove "waking up"
   c?.ws?.close();
   c?.audio.close();
   clearPartial();
@@ -179,7 +203,7 @@ function end(state) {
 function dropped() {
   const reason = call.lastError || "The connection was lost.";
   end("disconnected");
-  notice(`${reason} Reconnecting starts a new conversation.`, true);
+  notice(`${reason} Reconnecting starts a new conversation.`, "Reconnect");
 }
 
 function showButton(on) {
