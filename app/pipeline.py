@@ -7,7 +7,6 @@ from pipecat.audio.vad.vad_analyzer import VADParams
 from pipecat.frames.frames import TTSSpeakFrame
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
-from pipecat.processors.aggregators.llm_context import LLMContext
 from pipecat.processors.aggregators.llm_response_universal import (
     LLMContextAggregatorPair,
     LLMUserAggregatorParams,
@@ -20,17 +19,15 @@ from pipecat.turns.user_stop import SpeechTimeoutUserTurnStopStrategy
 from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
 
+from app.agent import make_context, make_llm
 from app.events import ToolEvents, event
 from app.history import HistoryTrimmer
-from app.llm_failover import FailoverLLMService, build_chain
-from app.prompts import GREETING, NOT_HEARD, build_system_prompt
+from app.llm_failover import build_chain
+from app.prompts import GREETING, NOT_HEARD
 from app.safety import SafetyGuard
 from app.serializer import MIC_RATE, SPEAKER_RATE, BrowserSerializer
 from app.session import CallSession
 from app.timing import TimingObserver
-from app.tools.booking import BOOKING_TOOLS
-from app.tools.faq import lookup_async, search_faq
-from app.tools.troubleshoot import TROUBLESHOOTING_TOOLS
 from app.ui import UIProcessor
 from app.voice import MODELS_DIR, VOICE
 
@@ -55,15 +52,9 @@ async def run_pipeline(websocket: WebSocket, groq_api_key: str) -> None:
         settings=GroqSTTService.Settings(model="whisper-large-v3-turbo"),
         ttfs_p99_latency=2.0,  # the longest we normally expect to wait for a transcript
     )
-    llm = FailoverLLMService(
-        chain=await build_chain(),
-        search=lookup_async,
+    llm = make_llm(
+        await build_chain(),
         on_provider=lambda name, model: send("provider", name=name, model=model),
-        settings=FailoverLLMService.Settings(
-            system_instruction=build_system_prompt(),
-            temperature=0.3,  # low = consistent rather than creative
-            max_tokens=300,  # hard stop for rambling, with room for a full booking request
-        ),
     )
     tts = PiperTTSService(
         download_dir=MODELS_DIR, settings=PiperTTSService.Settings(voice=VOICE)
@@ -71,8 +62,7 @@ async def run_pipeline(websocket: WebSocket, groq_api_key: str) -> None:
 
     # The aggregators write both sides of the conversation into `context`.
     # The user one also handles barge-in: when VAD hears speech, it interrupts the bot.
-    # Listing a tool here both tells the LLM about it and lets Pipecat run it.
-    context = LLMContext(tools=[search_faq, *BOOKING_TOOLS, *TROUBLESHOOTING_TOOLS])
+    context = make_context()
     aggregators = LLMContextAggregatorPair(
         context,
         user_params=LLMUserAggregatorParams(

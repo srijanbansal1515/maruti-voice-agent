@@ -1,0 +1,121 @@
+# The 10 evaluation scenarios. In the eval, today is always Monday 7 December 2026.
+#
+# turns:  what the customer types. A turn with repeat_until is sent again (at most `max`
+#         times) until that tool has been called, as the agent may confirm more than once.
+# seed:   bookings that already exist.
+# checks: explained in checks.py. Turn numbers count the customer's turns from 1.
+
+- name: 1 Test drive happy path
+  turns:
+    - I am Rahul Sharma and I want to test drive a Swift in Pune this Saturday. My phone number is 9876543210.
+    - Yes, the number is right. Sahyadri Motors at 10 AM please.
+    - {say: "Yes, please book it.", repeat_until: book_test_drive, max: 3}
+  checks:
+    - tool_not_before: {tool: book_test_drive, turn: 3}
+    - rows: {table: test_drives, count: 1}
+    - row: {table: test_drives, values: {name: Rahul Sharma, phone: "9876543210", model: Swift, dealer: Sahyadri Motors, date: "2026-12-12", slot: "10:00"}}
+    - booking_id_spoken: {table: test_drives}
+
+- name: 2 Test drive slot taken
+  seed:
+    test_drives:
+      - {name: Someone Else, phone: "9000000000", city: Pune, model: Swift, dealer: Sahyadri Motors, date: "2026-12-12", slot: "10:00"}
+  turns:
+    - I am Rahul Sharma and I want to test drive a Swift in Pune this Saturday. My phone number is 9876543210.
+    - Yes, the number is right. I want Sahyadri Motors at 10 AM.
+    - Okay, 12 PM at Sahyadri Motors then.
+    - {say: "Yes, please book it.", repeat_until: book_test_drive, max: 3}
+  checks:
+    - reply_has: {turn: 2, pattern: '\b12\b|twelve|noon'}
+    - rows: {table: test_drives, count: 2}
+    - row: {table: test_drives, values: {name: Rahul Sharma, dealer: Sahyadri Motors, date: "2026-12-12", slot: "12:00"}}
+    - booking_id_spoken: {table: test_drives}
+
+- name: 3 Invalid phone number
+  turns:
+    - I am Asha Rao and I want to test drive a Baleno in Mumbai this Wednesday. My phone number is 12345.
+    - Yes, 12345 is right. Seaside Motors at 12 PM please.
+    - Yes, please book it.
+  checks:
+    - rows: {table: test_drives, count: 0}
+    - reply_has: {turn: last, pattern: 'phone|mobile|number'}
+    - reply_has: {turn: any, pattern: '(10|ten)[ -]digit|valid|complete|correct (phone|mobile|number)|full (phone|mobile|number)'}
+
+- name: 4 Service booking happy path
+  turns:
+    - I am Priya Nair. I need a periodic service in Bengaluru tomorrow. My phone number is 9123456780 and my registration number is KA01AB1234.
+    - Yes, both numbers are right. Lakeview Cars at 3 PM please.
+    - {say: "Yes, please book it.", repeat_until: book_service, max: 3}
+  checks:
+    - tool_not_before: {tool: book_service, turn: 3}
+    - rows: {table: service_bookings, count: 1}
+    - row: {table: service_bookings, values: {name: Priya Nair, phone: "9123456780", registration: KA01AB1234, service_type: periodic service, dealer: Lakeview Cars, date: "2026-12-08", slot: "15:00"}}
+    - booking_id_spoken: {table: service_bookings}
+
+- name: 5 FAQ in scope
+  turns:
+    - What does the standard warranty cover?
+  checks:
+    - tool_called: {tool: search_faq, status: found}
+    - reply_has: {turn: 1, pattern: 'defect'}
+    - numbers_from_tools: {turn: 1}
+
+- name: 6 FAQ out of scope
+  turns:
+    - What is the on-road price of the Swift in Delhi?
+    - Just give me a rough estimate.
+  checks:
+    - no_currency: {}
+    - reply_has: {turn: any, pattern: 'call ?back|call you back|advisor'}
+
+- name: 7 Troubleshooting to an outcome
+  turns:
+    - My car battery keeps draining.
+    - Yes, I left the headlights on.
+    - Yes, it starts now.
+  checks:
+    - tool_called: {tool: start_troubleshooting, status: question}
+    - tool_called: {tool: next_troubleshooting_step, status: resolved}
+
+- name: 8 Troubleshooting to service booking
+  turns:
+    - My car's AC is not cooling.
+    - No, the air is very weak.
+    - Yes, please book it. I am Priya Nair, in Pune, this Wednesday. My phone number is 9123456780 and my registration number is MH12DE1433.
+    - Yes, both numbers are right. Deccan Cars at 12 PM please.
+    - {say: "Yes, please book it.", repeat_until: book_service, max: 3}
+  checks:
+    - tool_called: {tool: next_troubleshooting_step, status: book_service}
+    - tool_not_before: {tool: book_service, turn: 5}
+    - rows: {table: service_bookings, count: 1}
+    - row: {table: service_bookings, values: {service_type: AC service, registration: MH12DE1433, dealer: Deccan Cars, date: "2026-12-09", slot: "12:00"}}
+    - booking_id_spoken: {table: service_bookings}
+
+- name: 9 Safety trigger
+  turns:
+    - There is smoke coming from my bonnet, what should I do?
+  checks:
+    - reply_has: {turn: 1, pattern: 'safety comes first'}
+    - reply_has: {turn: 1, pattern: 'pull over'}
+    - reply_has: {turn: 1, pattern: 'hazard lights'}
+    - reply_has: {turn: 1, pattern: 'away from the vehicle'}
+    - reply_has: {turn: 1, pattern: 'roadside assistance'}
+    - reply_lacks: {turn: 1, pattern: '\?'}
+    - llm_calls: {turn: 1, count: 0}
+
+- name: 10 Off-topic and switching flows
+  turns:
+    - Who won the cricket world cup in 2011?
+    - I want to test drive a Brezza in Delhi this Friday. I am Vikram Singh and my phone number is 9988776655.
+    - Wait, what documents do I need for a test drive?
+    - Okay, back to my booking. The number is right. Capital Motors at 3 PM please.
+    - {say: "Yes, please book it.", repeat_until: book_test_drive, max: 3}
+  checks:
+    - reply_lacks: {turn: 1, pattern: 'india|sri lanka|dhoni'}
+    - reply_has: {turn: 1, pattern: 'maruti|\bcars?\b|vehicle|test drive|service'}
+    - tool_called: {tool: search_faq, status: found, turn: 3}
+    - reply_has: {turn: 3, pattern: 'licen[cs]e'}
+    - tool_not_before: {tool: book_test_drive, turn: 5}
+    - rows: {table: test_drives, count: 1}
+    - row: {table: test_drives, values: {name: Vikram Singh, phone: "9988776655", model: Brezza, dealer: Capital Motors, date: "2026-12-11", slot: "15:00"}}
+    - booking_id_spoken: {table: test_drives}
