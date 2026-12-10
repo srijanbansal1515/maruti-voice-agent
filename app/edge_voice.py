@@ -17,6 +17,7 @@ from pipecat.frames.frames import ErrorFrame, Frame, TTSAudioRawFrame
 from pipecat.services.settings import TTSSettings
 from pipecat.services.tts_service import TTSService
 
+from app.config import EDGE_RATE, PIPER_LENGTH_SCALE
 from app.llm_failover import CircuitBreaker
 
 VOICE = "en-IN-PrabhatNeural"  # an Indian man, like our Piper voice
@@ -46,7 +47,7 @@ def speech_range(sound: np.ndarray) -> tuple[int, int]:
 async def edge_audio(text: str) -> AsyncIterator[bytes]:
     """Streams the speech as it arrives. Raises an error if Edge is slow or broken."""
     mp3, pieces, sent, finished = b"", 0, 0, False
-    stream = edge_tts.Communicate(text, VOICE, max_retries=0).stream()
+    stream = edge_tts.Communicate(text, VOICE, rate=EDGE_RATE, max_retries=0).stream()
     async with aclosing(stream):
         while not finished:
             try:
@@ -80,7 +81,8 @@ async def piper_audio(text: str) -> AsyncIterator[tuple[bytes, int]]:
 
     from app.voice import SPEAKER_ID, SynthesisConfig
 
-    sentences = voice.synthesize(text, SynthesisConfig(speaker_id=SPEAKER_ID))
+    config = SynthesisConfig(speaker_id=SPEAKER_ID, length_scale=PIPER_LENGTH_SCALE)
+    sentences = voice.synthesize(text, config)
     while (chunk := await asyncio.to_thread(next, sentences, None)) is not None:
         yield chunk.audio_int16_bytes, chunk.sample_rate
 

@@ -22,7 +22,7 @@ from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
 
 from app.agent import make_context, make_llm
-from app.config import production
+from app.config import PIPER_LENGTH_SCALE, production
 from app.events import ToolEvents, event
 from app.goodbye import GoodbyeGuard, GoodbyeWatcher
 from app.history import HistoryTrimmer
@@ -48,7 +48,9 @@ def make_tts() -> TTSService:
 
     return PiperTTSService(
         download_dir=MODELS_DIR,
-        settings=PiperTTSService.Settings(voice=VOICE, speaker_id=SPEAKER_ID),
+        settings=PiperTTSService.Settings(
+            voice=VOICE, speaker_id=SPEAKER_ID, length_scale=PIPER_LENGTH_SCALE
+        ),
     )
 
 
