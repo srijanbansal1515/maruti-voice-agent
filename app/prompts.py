@@ -1,6 +1,7 @@
 """What the assistant is told about its job, and its opening line."""
 
 from app import catalog
+from app.config import SUPPORT_PHONE
 
 GREETING = "Hello, and a warm welcome to Maruti Suzuki. How may I help you today?"
 
@@ -14,6 +15,18 @@ GOODBYE = (
 TIME_UP = (
     "I am so sorry, but we have reached the time limit for this demo call. "
     "Thank you so much for calling Maruti Suzuki. Goodbye, and have a wonderful day."
+)
+
+# Spoken when the conversation seems stuck: the customer repeats themselves, or we do.
+LOOP_BREAK = (
+    "I'm so sorry, I don't seem to be getting this right. "
+    "Could you please say it in a different way?"
+)
+
+# Spoken when it is still stuck after that, just before we hang up. No question at the end.
+ESCALATION = (
+    f"I'm sorry, I cannot help you with this request. Please call our team on {SUPPORT_PHONE}. "
+    "Goodbye."
 )
 
 # Spoken when we heard a sound but no words.

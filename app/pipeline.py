@@ -27,6 +27,7 @@ from app.events import ToolEvents, event
 from app.goodbye import GoodbyeGuard, GoodbyeWatcher
 from app.history import HistoryTrimmer
 from app.limits import max_call_seconds
+from app.loop_guard import LoopGuard, LoopWatcher
 from app.llm_failover import build_chain
 from app.prompts import GREETING, NOT_HEARD, TIME_UP
 from app.safety import SafetyGuard
@@ -110,9 +111,11 @@ async def run_pipeline(websocket: WebSocket, groq_api_key: str) -> None:
             aggregators.user(),
             SafetyGuard(session),
             GoodbyeGuard(session, hang_up),
+            LoopGuard(session, hang_up),
             HistoryTrimmer(),
             llm,
             GoodbyeWatcher(session, hang_up),
+            LoopWatcher(session),
             ToolEvents(),
             tts,
             UIProcessor(),
